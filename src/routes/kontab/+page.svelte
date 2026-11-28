@@ -129,7 +129,6 @@
 		overflow: hidden;
 	}
 
-	/* HUD overlays inside the arena corners */
 	.hud {
 		position: absolute;
 		top: 0.9rem;
@@ -167,7 +166,6 @@
 		cursor: default;
 	}
 
-	/* ===== Hearts arena: rectangle of 4 hands around the talon ===== */
 	.arena {
 		position: relative;
 		flex: 1;
@@ -185,7 +183,6 @@
 		justify-items: center;
 		gap: 0.5rem;
 		padding: 0.75rem 1.25rem;
-		/* modern: dark radial glow + accent inner border */
 		background: radial-gradient(
 			80% 65% at 50% 48%,
 			color-mix(in srgb, var(--color-accent) 9%, var(--color-surface)) 0%,
@@ -199,7 +196,6 @@
 
 	.talon {
 		grid-area: center;
-		/* talon cards: still fit two rows vertically with hand + top seat */
 		--lg-w: clamp(78px, 13vmin, 168px);
 		--lg-h: calc(var(--lg-w) * 1.452);
 	}
@@ -207,13 +203,11 @@
 	.me {
 		grid-area: me;
 		position: relative;
-		/* my hand: the big, prominent cards */
 		--lg-w: clamp(90px, 14vmin, 185px);
 		--lg-h: calc(var(--lg-w) * 1.452);
 	}
 
-	/* human capture box: beside the hand (right), absolute so it never shifts
-	   the hand layout */
+	/* absolute so it never shifts the hand */
 	.me-capwrap {
 		position: absolute;
 		left: calc(100% + 0.6rem);

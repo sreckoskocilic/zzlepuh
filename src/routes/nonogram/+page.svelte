@@ -69,10 +69,7 @@
 	async function handleNewGame(d: Difficulty, size: GridSize) {
 		if (nonogramState.isGenerating) return;
 		if (winTimeout) { clearTimeout(winTimeout); winTimeout = null; }
-		// Don't book a loss while a win validation is in flight — the grid is full
-		// and being checked, so abandoning here is a pending win, not a loss.
-		// Picture games aren't tracked in stats, so abandoning one isn't a loss.
-		// A won game reopened by undo is settled, not abandoned.
+		// Not a loss while a win is being validated, for a picture game, or for a won game reopened by undo.
 		const abandoning = nonogramState.isActive && !nonogramState.isValidatingSolution && !nonogramState.isPicture
 			&& nonogramState.winRecordedForGameId !== nonogramState.currentGameId;
 		difficulty = d;
@@ -137,8 +134,7 @@
 		if (nonogramState.isComplete) untrack(() => timer.pause());
 		if (nonogramState.isComplete && nonogramState.winRecordedForGameId !== nonogramState.currentGameId) {
 			nonogramState.winRecordedForGameId = nonogramState.currentGameId;
-			// Picture puzzles: variable size + non-standard difficulty → keep them
-			// out of stats/leaderboard. They just show the reveal.
+			// Picture puzzles stay out of stats and the leaderboard.
 			if (nonogramState.isPicture) return;
 			const gameDifficulty = (nonogramState.puzzle?.difficulty ?? difficulty) as Difficulty;
 			const gameSize = (nonogramState.puzzle?.rows ?? gridSize) as GridSize;
@@ -165,8 +161,7 @@
 		untrack(() => timer.restart());
 	});
 
-	// Resume the paused timer when an undo reopens an already-won game (same gameId).
-	// A new game changes gameId, so it is skipped here.
+	// Resume the timer when undo reopens a won game.
 	let prevComplete = false;
 	let prevGameId = -1;
 	$effect(() => {
@@ -278,8 +273,6 @@
 		</div>
 	{/if}
 
-	<!-- Stats + leaderboard live outside the puzzle block so they're visible
-	     between games (pick difficulty/size in the toolbar to view that board). -->
 	{#if !nonogramState.isGenerating}
 		<div class="stats-bar" data-testid="stats-bar">
 			<span>Games: {stats.gamesPlayed}</span>

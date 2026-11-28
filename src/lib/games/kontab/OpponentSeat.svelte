@@ -19,8 +19,7 @@
 	const active = $derived(game.current === seat && game.phase.kind === 'playing');
 	const vertical = $derived(position !== 'top');
 
-	// Fixed-width fan: removed cards drop from the outer edges, alternating
-	// left then right, so surviving backs keep their slot and never shuffle.
+	// Cards leave from alternating outer edges, so the remaining backs never shift.
 	const removed = $derived(Math.max(0, MAX_SLOTS - count));
 	const leftGone = $derived(Math.ceil(removed / 2));
 	const rightGone = $derived(Math.floor(removed / 2));
@@ -51,7 +50,6 @@
 <style>
 	.seat {
 		position: relative;
-		/* card-back size, scales with window */
 		--opp-w: clamp(52px, 9vmin, 124px);
 		--opp-h: calc(var(--opp-w) * 1.452);
 		display: flex;
@@ -60,15 +58,13 @@
 		gap: 0.5vmin;
 	}
 
-	/* absolute so the box never resizes the seat / side grid column (avoids
-	   drifting the whole center column) */
+	/* absolute: resizing the seat would drift the centre column */
 	.capwrap {
 		position: absolute;
 		z-index: 12;
 		pointer-events: none;
 	}
 
-	/* side seats: box below */
 	.cap-left,
 	.cap-right {
 		top: 100%;
@@ -77,7 +73,6 @@
 		margin-top: 0.35rem;
 	}
 
-	/* top seat: box beside (to the right) */
 	.cap-top {
 		left: 100%;
 		top: 50%;
@@ -95,7 +90,6 @@
 		grid-area: right;
 	}
 
-	/* nameplate: name + BIG card-count, above the hand */
 	.plate {
 		position: relative;
 		display: inline-flex;
@@ -133,8 +127,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* absolute so toggling 'thinking…' never resizes the plate (which would resize
-	   the side grid column and drift the whole center column) */
+	/* absolute: toggling "thinking…" must not resize the plate and drift the centre column */
 	.lbl {
 		position: absolute;
 		top: calc(100% + 2px);
@@ -156,12 +149,10 @@
 		flex-direction: column;
 	}
 
-	/* overlap matches the side seats' spacing */
 	.fan > * + * {
 		margin-left: calc(var(--opp-w) * -0.5);
 	}
 
-	/* side seats: landscape (rotated) backs stacked vertically */
 	.fan.vertical .fcard {
 		width: var(--opp-h);
 		height: var(--opp-w);
@@ -172,8 +163,6 @@
 		margin-top: calc(var(--opp-w) * -0.5);
 	}
 
-	/* solid patterned card-back (like the committed version) — reads as a real
-	   stack, not faint ghosts */
 	.fcard {
 		width: var(--opp-w);
 		height: var(--opp-h);

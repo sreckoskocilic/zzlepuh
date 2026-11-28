@@ -16,7 +16,7 @@ pub struct PoolKey {
     pub difficulty: &'static str,
 }
 
-/// The combinations that can take longer than a second to generate.
+/// Combinations that can take over a second to generate.
 pub const POOLED: [PoolKey; 5] = [
     PoolKey { game: "bimaru", size: 12, difficulty: "easy" },
     PoolKey { game: "bimaru", size: 12, difficulty: "medium" },

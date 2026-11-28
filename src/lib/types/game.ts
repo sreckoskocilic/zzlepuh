@@ -48,13 +48,11 @@ export function emptyGameStats(): GameStats {
 	};
 }
 
-// Stats saved by an older version can be missing keys this one expects (say a new
-// difficulty), and reading those would crash. Fill any gaps from the empty shape.
 function num(v: unknown, fallback: number): number {
 	return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 }
 
-// A 0 ms best time is a recording bug, not a result: drop it.
+// A 0 ms best time is a recording bug, not a result.
 function bestTime(v: unknown): number | null {
 	return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
 }

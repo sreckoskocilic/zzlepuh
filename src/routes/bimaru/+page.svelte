@@ -53,9 +53,7 @@
 	async function handleNewGame(d: Difficulty, size: GridSize) {
 		if (bimaruState.isGenerating) return;
 		if (winTimeout) { clearTimeout(winTimeout); winTimeout = null; }
-		// Don't book a loss while a win validation is in flight — the grid is full
-		// and being checked, so abandoning here is a pending win, not a loss.
-		// A won game reopened by undo is settled, not abandoned.
+		// Not a loss while a win is being validated, or for a won game reopened by undo.
 		const abandoning = bimaruState.isActive && !bimaruState.isValidatingSolution
 			&& bimaruState.winRecordedForGameId !== bimaruState.currentGameId;
 		difficulty = d;
@@ -137,8 +135,7 @@
 		untrack(() => timer.restart());
 	});
 
-	// Resume the paused timer when an undo reopens an already-won game (same gameId).
-	// A new game changes gameId, so it is skipped here.
+	// Resume the timer when undo reopens a won game.
 	let prevComplete = false;
 	let prevGameId = -1;
 	$effect(() => {
@@ -241,8 +238,6 @@
 		</div>
 	{/if}
 
-	<!-- Stats + leaderboard live outside the puzzle block so they're visible
-	     between games (pick difficulty/size in the toolbar to view that board). -->
 	{#if !bimaruState.isGenerating}
 		<div class="stats-bar" data-testid="stats-bar">
 			<span>Games: {stats.gamesPlayed}</span>

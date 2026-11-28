@@ -46,12 +46,10 @@ class NonogramState {
 		return this.puzzle !== null && !this.isComplete;
 	}
 
-	/** True when the current puzzle is a designed picture (difficulty "picture"). */
 	get isPicture(): boolean {
 		return this.puzzle?.difficulty === 'picture';
 	}
 
-	/** True while a win validation is in flight — the grid is full and being checked. */
 	get isValidatingSolution(): boolean {
 		return this.isValidating;
 	}
@@ -83,7 +81,6 @@ class NonogramState {
 		}
 	}
 
-	/** Start a designed picture puzzle by its catalog id. */
 	async startPictureGame(id: string): Promise<void> {
 		if (this.isGenerating) return;
 		this.isGenerating = true;
@@ -181,7 +178,6 @@ class NonogramState {
 			}
 			const prev = this.grid[hint.row][hint.col];
 			const next: CellState = hint.filled ? 'filled' : 'marked';
-			// Computed against the grid at call time; don't clobber a move made since.
 			if (prev !== 'empty') return false;
 
 			this.undoStack.push({ changes: [{ row: hint.row, col: hint.col, prev, next }] });
@@ -209,8 +205,6 @@ class NonogramState {
 				this.puzzle.col_clues
 			);
 
-			// Bail if a newer check started (out-of-order resolution would otherwise
-			// overwrite fresher errors with this stale result).
 			if (this.gameId !== capturedGameId || seq !== this.checkSeq) return;
 			this.flashErrors(errors);
 		} catch {
@@ -318,8 +312,7 @@ class NonogramState {
 	private checkWin(): void {
 		if (!this.puzzle || this.isValidating) return;
 
-		// Wait until the filled count matches the clues before validating, so we
-		// don't fire an invoke on every click. Blanks may stay empty or be X-marked.
+		// Validate only once the filled count matches the clues, not on every click.
 		const expectedFilled = this.puzzle.row_clues.reduce(
 			(sum, clue) => sum + clue.reduce((a, b) => a + b, 0),
 			0

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Bump app version everywhere + refresh lockfiles.
-# Usage: scripts/bump-version.sh <major.minor.patch>   e.g. 0.1.1
 set -euo pipefail
 
 VERSION="${1:-}"
@@ -12,9 +10,19 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-echo "→ Bump na $VERSION"
+CURRENT=$(node -p 'require("./package.json").version')
+if ! node -e '
+	const [a, b] = process.argv.slice(1).map((v) => v.split(".").map(Number));
+	const cmp = a.map((x, i) => x - b[i]).find((d) => d !== 0) ?? 0;
+	process.exit(cmp > 0 ? 0 : 1);
+' "$VERSION" "$CURRENT"; then
+	echo "✗ $VERSION nije veća od trenutne $CURRENT (ažuriranje instalira samo novije verzije)" >&2
+	exit 1
+fi
 
-npm version "$VERSION" --no-git-tag-version --allow-same-version >/dev/null
+echo "→ Bump $CURRENT → $VERSION"
+
+npm version "$VERSION" --no-git-tag-version >/dev/null
 
 node -e '
 	const fs = require("fs");

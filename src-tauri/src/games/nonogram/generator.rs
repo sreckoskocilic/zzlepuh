@@ -3,14 +3,9 @@ use rand::Rng;
 use super::solver;
 use super::types::*;
 
-/// Above this side length, full uniqueness checking is too slow; switch to the
-/// hill-climbing repair path instead.
 const LARGE_GRID_THRESHOLD: usize = 12;
-/// Random-grid attempts for the small-grid (full uniqueness) path.
 const SMALL_GRID_ATTEMPTS: usize = 200;
-/// Fresh random-grid restarts for the large-grid hill-climbing path.
 const LARGE_OUTER_ATTEMPTS: usize = 80;
-/// Consecutive rejected flips before abandoning a hill-climb restart.
 const LARGE_STALE_LIMIT: usize = 50;
 
 pub fn generate(
@@ -25,7 +20,6 @@ pub fn generate(
     }
 }
 
-/// Recompute the row and column clues touched by a flip at `(fr, fc)`.
 fn recompute_clues(
     grid: &[Vec<bool>],
     fr: usize,
@@ -39,7 +33,6 @@ fn recompute_clues(
     col_clues[fc] = clues_from_line(&col_line);
 }
 
-/// Small grids: random + full uniqueness check. Fast enough.
 fn generate_small(rows: usize, cols: usize, difficulty: &str) -> Option<NonogramSolution> {
     let fill_ratio = match difficulty {
         "easy" => 0.55..0.65,
@@ -80,8 +73,6 @@ fn generate_small(rows: usize, cols: usize, difficulty: &str) -> Option<Nonogram
     None
 }
 
-/// Large grids: hill-climbing repair. Generate random grid, then flip cells
-/// near the determined/undetermined boundary to push toward line-solvability.
 fn generate_large(rows: usize, cols: usize, difficulty: &str) -> Option<NonogramSolution> {
     let fill_ratio = match difficulty {
         "easy" => 0.58..0.70,
@@ -111,7 +102,6 @@ fn generate_large(rows: usize, cols: usize, difficulty: &str) -> Option<Nonogram
             continue;
         }
 
-        // Quick reject: if first propagation determines very little, skip
         if best < total / 4 {
             continue;
         }
@@ -125,7 +115,6 @@ fn generate_large(rows: usize, cols: usize, difficulty: &str) -> Option<Nonogram
             let (ok, determined) = solver::propagation_progress(&row_clues, &col_clues, rows, cols);
 
             if !ok || determined < best {
-                // Undo the flip and restore the clues it touched.
                 grid[fr][fc] = !grid[fr][fc];
                 recompute_clues(&grid, fr, fc, rows, &mut row_clues, &mut col_clues);
                 stale += 1;
@@ -201,8 +190,7 @@ fn difficulty_check(
                 || col_clues.iter().any(|c| c == &[rows]);
             let has_zero_line = row_clues.iter().any(|c| c == &[0])
                 || col_clues.iter().any(|c| c == &[0]);
-            // Large+easy is dense; `avg_clues <= 2.0` is unreachable, so accept
-            // high fill or generation always returns None.
+            // Large+easy is dense and `avg_clues <= 2.0` unreachable, so accept high fill too.
             let is_large = rows > LARGE_GRID_THRESHOLD || cols > LARGE_GRID_THRESHOLD;
             let filled: usize = row_clues.iter().flatten().sum();
             let fill_fraction = filled as f64 / (rows * cols) as f64;
@@ -219,8 +207,6 @@ fn difficulty_check(
 mod tests {
     use super::*;
 
-    /// Full validity of a generated nonogram: the published clues are exactly the
-    /// clues derived from the solution, and the puzzle has a unique solution.
     fn assert_valid_nonogram(sol: &NonogramSolution, rows: usize, cols: usize) {
         let (row_clues, col_clues) = clues_from_grid(&sol.solution);
         assert_eq!(row_clues, sol.puzzle.row_clues, "row clues on {}x{}", rows, cols);
@@ -250,7 +236,6 @@ mod tests {
         }
     }
 
-    /// 25×25 is the max UI size; prove every difficulty generates (not None).
     #[test]
     fn test_generate_large_is_line_solvable() {
         let sol = generate(15, 15, "medium").unwrap();

@@ -9,10 +9,7 @@ enum Cell {
     Empty,
 }
 
-/// Backtracking stops once this many solutions are found — we only need to tell
-/// "unique" (1) from "ambiguous" (≥2).
 const UNIQUENESS_LIMIT: usize = 2;
-/// Wall-clock budget for a uniqueness check before we give up.
 const SOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn any_empty(line: &[Cell], start: usize, end: usize) -> bool {
@@ -109,7 +106,6 @@ pub fn is_line_solvable(
     propagate(&mut grid, row_clues, col_clues, rows, cols) && is_complete(&grid)
 }
 
-/// Runs propagation and returns (no_contradiction, cells_determined).
 pub fn propagation_progress(
     row_clues: &[Vec<usize>],
     col_clues: &[Vec<usize>],
@@ -148,9 +144,7 @@ fn has_unique_solution_timed(
     count == 1 && Instant::now() < deadline
 }
 
-/// True if the Filled cells of a completed grid produce exactly the given row/col
-/// clues. Blanks (Empty or Marked) count the same — only Filled runs match. The IPC
-/// layer calls this after its shape guards (grid is rows×cols, clue lengths match).
+/// Only Filled runs count; Empty and Marked are both blank.
 pub fn is_valid_solution(
     grid: &[Vec<CellState>],
     row_clues: &[Vec<usize>],
@@ -322,8 +316,6 @@ fn generate_placements_rec(
     placement: &mut Vec<bool>,
     results: &mut Vec<Vec<bool>>,
 ) {
-    // No clues left: the tail must be all-empty. Reject if it holds a known-Filled
-    // cell, otherwise record this placement with the tail cleared.
     if clue_idx == clues.len() {
         if any_filled(line, pos, len) {
             return;
@@ -336,8 +328,6 @@ fn generate_placements_rec(
         return;
     }
 
-    // Minimum width the remaining clues need: their total length plus one mandatory
-    // gap between each consecutive pair. If that can't fit, this branch is dead.
     let min_width_remaining: usize =
         clues[clue_idx..].iter().sum::<usize>() + (clues.len() - clue_idx - 1);
     let Some(max_start) = len.checked_sub(min_width_remaining) else {
@@ -349,8 +339,6 @@ fn generate_placements_rec(
             continue;
         }
 
-        // The cells between the previous block and this start are gap (empty). A
-        // known-Filled cell there means no valid start ≥ here, so bail.
         if any_filled(line, pos, start) {
             return;
         }
@@ -363,7 +351,6 @@ fn generate_placements_rec(
             break;
         }
 
-        // The block can't cover a known-Empty cell.
         if any_empty(line, start, block_end) {
             continue;
         }
@@ -468,7 +455,6 @@ mod tests {
 
     #[test]
     fn test_solve_5x5() {
-        // Cross pattern
         let row_clues = vec![vec![1], vec![3], vec![5], vec![3], vec![1]];
         let col_clues = vec![vec![1], vec![3], vec![5], vec![3], vec![1]];
         let sol = solve(&row_clues, &col_clues, 5, 5);
@@ -488,7 +474,6 @@ mod tests {
 
     #[test]
     fn test_non_unique() {
-        // 3x3 with single 1 in each row/col — multiple valid placements
         let row_clues = vec![vec![1], vec![1], vec![1]];
         let col_clues = vec![vec![1], vec![1], vec![1]];
         assert!(!has_unique_solution(&row_clues, &col_clues, 3, 3));

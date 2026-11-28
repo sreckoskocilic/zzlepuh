@@ -1,9 +1,3 @@
-//! Designed "picture" nonograms — original public-domain pixel-art silhouettes.
-//! Solving one reveals the image. Art: '#' = filled, anything else = blank.
-//!
-//! A picture is only offered if it's *line-solvable* (pure constraint
-//! propagation solves it with no guessing) — that guarantees a unique solution
-//! AND a fair, logic-only puzzle. Ambiguous art is filtered out automatically.
 
 use super::solver;
 use super::types::{clues_from_grid, NonogramPuzzle};
@@ -21,7 +15,7 @@ impl Picture {
             .iter()
             .map(|line| {
                 let mut row: Vec<bool> = line.chars().map(|c| c == '#').collect();
-                row.resize(cols, false); // pad ragged rows
+                row.resize(cols, false);
                 row
             })
             .collect()
@@ -35,7 +29,6 @@ impl Picture {
         self.art.iter().map(|l| l.chars().count()).max().unwrap_or(0)
     }
 
-    /// Fair + unique check: solvable by line propagation alone.
     pub fn is_good(&self) -> bool {
         let (row_clues, col_clues) = clues_from_grid(&self.cells());
         solver::is_line_solvable(&row_clues, &col_clues, self.rows(), self.cols())
@@ -455,9 +448,6 @@ mod tests {
         assert_eq!(ids.len(), n, "duplicate picture id");
     }
 
-    /// Reports which pictures are fair (line-solvable). Non-fair ones are
-    /// auto-hidden at runtime; this just surfaces the count so we know the
-    /// real pack size. Run with `--nocapture` to see the list.
     #[test]
     fn report_fair_pictures() {
         let mut good = 0;

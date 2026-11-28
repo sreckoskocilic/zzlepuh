@@ -24,7 +24,6 @@ export function inferShipVisual(
 	if (!up && !down && !left && right) return 'left';
 	if (!up && !down && left && !right) return 'right';
 
-	// Ambiguous — default to middle
 	if (up || down) return 'middle_v';
 	return 'middle_h';
 }

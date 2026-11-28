@@ -7,13 +7,9 @@ use super::solver;
 use super::solver::UNIQUENESS_LIMIT;
 use super::types::*;
 
-/// How many random ship layouts to try before giving up on a puzzle.
 const MAX_GENERATION_ATTEMPTS: usize = 500;
-/// Per-uniqueness-check solver budget; keeps generation responsive.
 const SOLVE_TIMEOUT: Duration = Duration::from_millis(200);
-/// Stripping can stall well above the target; that many extra hints and we try a new layout.
 const HINT_SLACK: usize = 2;
-/// Unique layouts to try for a puzzle within the slack before settling for the closest one.
 const MAX_STRIP_TRIES: usize = 5;
 
 pub fn generate(
@@ -319,8 +315,6 @@ fn select_hints(
     }
     candidates.shuffle(rng);
 
-    // First pass: place a balanced mix, capping ship hints at ~half so the puzzle
-    // isn't dominated by either kind. `water_target` is the matching water budget.
     let mut placed = 0;
     let mut ship_hints = 0;
     let target_ship = (hint_count + 1) / 2;
@@ -372,9 +366,6 @@ fn select_hints(
 mod tests {
     use super::*;
 
-    /// Full structural validity of a generated puzzle: clues match the solution,
-    /// no diagonal ship adjacency, fleet total is correct, and the published
-    /// clues + hints admit exactly one solution.
     fn assert_valid_bimaru(sol: &BimaruSolution, fleet: &Fleet) {
         let p = &sol.puzzle;
         let grid = &sol.solution;

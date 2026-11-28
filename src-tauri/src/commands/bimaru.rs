@@ -78,7 +78,6 @@ pub async fn get_bimaru_hint(
         return None;
     }
 
-    // Off the async reactor: a worst-case deduction can spin to the solver deadline.
     tauri::async_runtime::spawn_blocking(move || {
         hint::get_hint(
             &row_clues,

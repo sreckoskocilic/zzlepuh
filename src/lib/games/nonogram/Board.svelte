@@ -28,8 +28,7 @@
 
 	let maxRowClueLen = $derived(Math.max(1, ...puzzle.row_clues.map((c) => c.length)));
 	let maxColClueLen = $derived(Math.max(1, ...puzzle.col_clues.map((c) => c.length)));
-	// +1 sum band: leftmost col = row sums, topmost row = col sums.
-	// Grid starts at row (1 + maxColClueLen), col (1 + maxRowClueLen).
+	// Row sums sit in the leftmost column and column sums in the top row, outside the clue bands.
 	let totalCols = $derived(1 + maxRowClueLen + puzzle.cols);
 	let totalRows = $derived(1 + maxColClueLen + puzzle.rows);
 
@@ -70,8 +69,8 @@
 
 	function thickR(i: number, j: number): boolean {
 		if (j === totalCols - 1) return true;
-		if (j === 0) return true; // after sum col
-		if (j === maxRowClueLen) return true; // after clue band (cols 1..maxRowClueLen)
+		if (j === 0) return true;
+		if (j === maxRowClueLen) return true;
 		if (j >= 1 + maxRowClueLen) {
 			const gc = j - (1 + maxRowClueLen);
 			return (gc + 1) % 5 === 0 && gc < puzzle.cols - 1;
@@ -81,8 +80,8 @@
 
 	function thickB(i: number, _j: number): boolean {
 		if (i === totalRows - 1) return true;
-		if (i === 0) return true; // after sum row
-		if (i === maxColClueLen) return true; // after clue band (rows 1..maxColClueLen)
+		if (i === 0) return true;
+		if (i === maxColClueLen) return true;
 		if (i >= 1 + maxColClueLen) {
 			const gr = i - (1 + maxColClueLen);
 			return (gr + 1) % 5 === 0 && gr < puzzle.rows - 1;

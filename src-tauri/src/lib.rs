@@ -15,9 +15,6 @@ pub fn run() {
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
                 app.handle().plugin(tauri_plugin_process::init())?;
             }
-            // Logging is on in release too, written to a file so the updater
-            // (and any error) can be diagnosed on a user's machine.
-            // Windows log file: %APPDATA%\com.zzlepuh.desktop\logs\
             app.handle().plugin(
                 tauri_plugin_log::Builder::default()
                     .level(log::LevelFilter::Info)

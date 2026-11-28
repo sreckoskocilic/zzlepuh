@@ -4,7 +4,7 @@ use crate::games::nonogram::{generator, hint, pictures, solver, types::*};
 use crate::pool::PuzzlePool;
 use serde::Serialize;
 
-/// Anonymous catalog entry — no title, so the picker can't spoil the image.
+/// No title, so the picker can't spoil the image.
 #[derive(Serialize)]
 pub struct PictureMeta {
     pub id: String,
@@ -16,7 +16,7 @@ pub struct PictureMeta {
 pub fn list_nonogram_pictures() -> Vec<PictureMeta> {
     pictures::CATALOG
         .iter()
-        .filter(|p| p.is_good()) // hide ambiguous (not logic-solvable) ones
+        .filter(|p| p.is_good())
         .map(|p| PictureMeta {
             id: p.id.to_string(),
             rows: p.rows(),
@@ -98,7 +98,6 @@ pub async fn get_nonogram_hint(
         return None;
     }
 
-    // Off the async reactor: the hint solver can spin to its deadline on a sparse grid.
     tauri::async_runtime::spawn_blocking(move || {
         hint::get_hint(&row_clues, &col_clues, &player_grid, rows, cols)
     })
@@ -125,7 +124,6 @@ pub async fn check_nonogram_errors(
         return vec![];
     }
 
-    // Off the async reactor: solve_timed can spin up to its 5s deadline.
     tauri::async_runtime::spawn_blocking(move || {
         let Some(solution) =
             solver::solve_timed(&row_clues, &col_clues, rows, cols, std::time::Duration::from_secs(5))

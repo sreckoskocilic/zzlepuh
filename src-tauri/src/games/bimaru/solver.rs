@@ -9,12 +9,8 @@ enum Cell {
     Ship,
 }
 
-/// Backtracking stops once this many solutions are found — we only ever need to
-/// distinguish "unique" (1) from "ambiguous" (≥2).
 pub const UNIQUENESS_LIMIT: usize = 2;
 
-/// The four diagonal neighbours of a cell. Ships may never touch diagonally, so
-/// a ship forces water on all four.
 const DIAGONALS: [(i32, i32); 4] = [(-1, -1), (-1, 1), (1, -1), (1, 1)];
 
 fn fill_row(grid: &mut [Vec<Cell>], r: usize, cols: usize, val: Cell) -> bool {
@@ -193,8 +189,6 @@ fn propagate(
     loop {
         let mut changed = false;
 
-        // Rule: a fully-watered line (clue 0, or its ship quota already met) forces
-        // every remaining Unknown to Water.
         for r in 0..rows {
             let ship_count = (0..cols).filter(|&c| grid[r][c] == Cell::Ship).count();
             if row_clues[r] == 0 || ship_count == row_clues[r] {
@@ -208,8 +202,6 @@ fn propagate(
             }
         }
 
-        // Rule: when a line's remaining Unknowns exactly fill its outstanding ship
-        // quota, they must all be Ship.
         for r in 0..rows {
             let ship_count = (0..cols).filter(|&c| grid[r][c] == Cell::Ship).count();
             let unknown_count = (0..cols).filter(|&c| grid[r][c] == Cell::Unknown).count();
@@ -227,7 +219,6 @@ fn propagate(
             }
         }
 
-        // Rule: ships never touch diagonally, so each Ship waters its diagonal neighbours.
         for r in 0..rows {
             for c in 0..cols {
                 if grid[r][c] == Cell::Ship {
@@ -346,9 +337,7 @@ fn find_best_unknown(
             let row_needed = row_clues[r].saturating_sub(row_ship);
             let col_needed = col_clues[c].saturating_sub(col_ship);
 
-            // Lower score is branched first. A cell whose row or column has already
-            // met its ship quota is maximally constrained (its value is effectively
-            // forced to Water), so score 0 makes the search resolve it first.
+            // A line whose quota is met forces Water, so branch on those cells first.
             let constraint_score = if row_needed == 0 || col_needed == 0 {
                 0
             } else {
@@ -500,9 +489,6 @@ fn is_valid_complete(
     expected == found
 }
 
-/// Validate a fully-decided player grid against clues + fleet: every cell filled,
-/// row/col ship counts match, no diagonal adjacency, and the ship segments match
-/// the fleet. The IPC layer calls this after its shape/bounds guards.
 pub fn is_valid_solution(
     grid: &[Vec<CellValue>],
     row_clues: &[usize],
@@ -522,8 +508,6 @@ pub fn is_valid_solution(
                 .collect()
         })
         .collect();
-    // `is_invalid` enforces clue counts and the no-diagonal-touch rule; `is_valid_complete`
-    // enforces exact clue equality plus the fleet's ship-length multiset.
     if is_invalid(&cells, row_clues, col_clues, rows, cols) {
         return false;
     }

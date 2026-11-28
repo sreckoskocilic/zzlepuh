@@ -1,16 +1,8 @@
 use crate::games::calcudoku::{generator, hint, solver, types::*};
 
-/// Largest legal cage. The generator never exceeds 4 cells (hard difficulty);
-/// 6 leaves headroom while keeping the solver's per-cage `enumerate_combos`
-/// (O(domain^cells)) cheap. Without this cap a tampered IPC puzzle could ship a
-/// single huge cage and spin the solver effectively forever — the 5s deadline
-/// only guards backtracking, not the propagation pass that runs first.
+/// Caps cages so a tampered puzzle can't spin propagation, which the deadline doesn't bound.
 const MAX_CAGE_CELLS: usize = 6;
 
-/// Structural validation of a puzzle arriving over IPC, before any solver runs.
-/// Guards size range, cage size, and that the cages form an exact partition of
-/// the grid (every cell covered exactly once — no gaps, no overlaps). Rejecting
-/// malformed shapes here closes the IPC-puzzle DoS and cheat-vector classes.
 fn puzzle_is_valid_shape(puzzle: &CalcudokuPuzzle) -> bool {
     let n = puzzle.size;
     if !(4..=9).contains(&n) {
@@ -24,13 +16,12 @@ fn puzzle_is_valid_shape(puzzle: &CalcudokuPuzzle) -> bool {
         }
         for &(r, c) in &cage.cells {
             if r >= n || c >= n || covered[r][c] {
-                return false; // out of bounds or duplicate/overlapping cell
+                return false;
             }
             covered[r][c] = true;
         }
     }
 
-    // Every cell must belong to exactly one cage.
     covered.iter().all(|row| row.iter().all(|&v| v))
 }
 
@@ -85,7 +76,6 @@ pub async fn get_calcudoku_hint(
         return None;
     }
 
-    // Off the async reactor: the hint solver can spin to its deadline.
     tauri::async_runtime::spawn_blocking(move || hint::get_hint(&puzzle, &player_grid))
         .await
         .ok()
@@ -108,7 +98,6 @@ pub async fn check_calcudoku_errors(
         return vec![];
     }
 
-    // Off the async reactor: solve_timed can spin up to its 5s deadline.
     tauri::async_runtime::spawn_blocking(move || {
         let Some(solution) = solver::solve_timed(&puzzle, std::time::Duration::from_secs(5)) else {
             return vec![];
@@ -145,8 +134,6 @@ mod tests {
 
     #[test]
     fn test_validate_correct_after_json_roundtrip() {
-        // Mimic the IPC boundary: puzzle is serialized to JSON (generate -> frontend)
-        // then deserialized back (frontend -> validate). Catches any serde mismatch.
         for size in 4..=9 {
             for diff in ["easy", "medium", "hard"] {
                 let sol = generator::generate(size, diff).unwrap();
@@ -171,8 +158,7 @@ mod tests {
     #[test]
     fn test_validate_rejects_latin_square_that_breaks_a_cage() {
         let (solution, puzzle) = make_test_puzzle();
-        // Swapping two columns keeps every row and column a permutation; the puzzle's
-        // unique solution means some cage must now fail.
+        // Still a Latin square; the unique solution means some cage must now fail.
         let swapped: Vec<Vec<u8>> = solution.iter().map(|row| {
             let mut r = row.clone();
             r.swap(0, 1);

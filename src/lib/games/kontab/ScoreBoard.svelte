@@ -76,7 +76,6 @@
 		font-weight: 700;
 	}
 
-	/* leader highlighted gold (positive), not red */
 	tbody tr.danger td {
 		color: #e6c469;
 		font-weight: 700;

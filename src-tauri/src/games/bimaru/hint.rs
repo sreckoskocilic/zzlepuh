@@ -12,8 +12,7 @@ pub fn get_hint(
 ) -> Option<BimaruHint> {
     let solution = solver::solve(row_clues, col_clues, hints, fleet, rows, cols);
 
-    // Propagation from a wrong-but-consistent-looking player cell deduces falsehoods,
-    // so only trust a deduction when every filled cell agrees with the solution.
+    // Deductions from a wrong but consistent-looking cell are false; trust them only on a correct grid.
     let consistent = solution.as_ref().map_or(true, |sol| {
         (0..rows).all(|r| {
             (0..cols).all(|c| player_grid[r][c] == CellValue::Empty || player_grid[r][c] == sol[r][c])

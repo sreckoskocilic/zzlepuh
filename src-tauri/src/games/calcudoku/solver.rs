@@ -2,14 +2,9 @@ use std::time::{Duration, Instant};
 
 use super::types::*;
 
-/// Backtracking stops once this many solutions are found — we only need to tell
-/// "unique" (1) from "ambiguous" (≥2).
 const UNIQUENESS_LIMIT: usize = 2;
-/// Wall-clock budget for a uniqueness check before we give up.
 const SOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Naked-single elimination along one line (the cells in `coords`): any cell fixed
-/// to a value removes that value from the line's other cells. False on contradiction.
 fn eliminate_in_line(domains: &mut [Vec<Vec<u8>>], coords: &[(usize, usize)]) -> bool {
     for i in 0..coords.len() {
         let (r, c) = coords[i];
@@ -30,8 +25,6 @@ fn eliminate_in_line(domains: &mut [Vec<Vec<u8>>], coords: &[(usize, usize)]) ->
     true
 }
 
-/// Hidden-single assignment along one line: if a value fits in exactly one cell of
-/// the line, fix that cell to it. False if some value fits nowhere (contradiction).
 fn assign_hidden_in_line(domains: &mut [Vec<Vec<u8>>], coords: &[(usize, usize)], n: usize) -> bool {
     for val in 1..=n as u8 {
         let positions: Vec<usize> = (0..coords.len())
@@ -138,9 +131,6 @@ pub fn has_unique_solution_timed(puzzle: &CalcudokuPuzzle, timeout: Duration) ->
     count == 1 && Instant::now() < deadline
 }
 
-/// Validate a completed player grid: every row and column is a permutation of
-/// 1..=n and every cage's arithmetic matches. The IPC layer calls this after its
-/// shape/bounds guards (grid is n×n and cage cells are in bounds).
 pub fn is_valid_solution(grid: &[Vec<u8>], puzzle: &CalcudokuPuzzle) -> bool {
     let n = puzzle.size;
     for row in grid {
@@ -212,13 +202,11 @@ fn count_backtrack(
 fn propagate(domains: &mut Vec<Vec<Vec<u8>>>, puzzle: &CalcudokuPuzzle) -> bool {
     let n = puzzle.size;
     loop {
-        // Domain-size fingerprint; the loop runs to a fixpoint (no domain shrank).
         let snapshot: Vec<Vec<usize>> = domains
             .iter()
             .map(|row| row.iter().map(|d| d.len()).collect())
             .collect();
 
-        // Latin-square constraints: naked then hidden singles, along rows then columns.
         for r in 0..n {
             if !eliminate_in_line(domains, &row_coords(r, n)) {
                 return false;

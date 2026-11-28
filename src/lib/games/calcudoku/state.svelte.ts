@@ -56,7 +56,6 @@ class CalcudokuState {
 		return this.puzzle !== null && !this.isComplete;
 	}
 
-	/** True while a win validation is in flight — the grid is full and being checked. */
 	get isValidatingSolution(): boolean {
 		return this.isValidating;
 	}
@@ -65,7 +64,6 @@ class CalcudokuState {
 		return this.locked.has(`${row},${col}`);
 	}
 
-	/** Pre-fill single-cell cages (value is forced = target) into grid; return their keys. */
 	private applySingles(puzzle: CalcudokuPuzzle, grid: number[][]): Set<string> {
 		const keys: string[] = [];
 		for (const cage of puzzle.cages) {
@@ -213,7 +211,6 @@ class CalcudokuState {
 				return true;
 			}
 			const prev = this.grid[hint.row][hint.col];
-			// Computed against the grid at call time; don't clobber a move made since.
 			if (prev !== 0) return false;
 
 			const prevNotes = [...this.notes[hint.row][hint.col]];
@@ -250,8 +247,6 @@ class CalcudokuState {
 
 		try {
 			const errors = await checkCalcudokuErrors(this.grid, this.puzzle);
-			// Bail if a newer check started (out-of-order resolution would otherwise
-			// overwrite fresher errors with this stale result).
 			if (this.gameId !== capturedGameId || seq !== this.checkSeq) return;
 			this.flashErrors(errors);
 		} catch {

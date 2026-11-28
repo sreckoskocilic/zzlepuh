@@ -2,17 +2,17 @@
 
 A small desktop app with three logic puzzles and a card game: Bimaru, Nonogram, Calcudoku, and Kon-Tab. There are no ads and nothing to sign into. Open it, pick a game, start playing.
 
-It tracks your stats, and keeps a local leaderboard for each puzzle (Kon-Tab records wins and losses only; PixelArt puzzles are left out of both). Five dark themes, emerald by default. When a new version is out it updates itself in the background the next time you launch.
+It tracks your stats, and keeps a local leaderboard for each puzzle (Kon-Tab records wins and losses only; PixelArt puzzles are left out of both). Five dark themes, emerald by default. When a new version is out it updates itself the next time you launch.
 
 ## Install
 
-Windows:
+Zzlepuh is released for Windows only.
 
 1. Grab the latest `zzlepuh_x.y.z_x64-setup.exe` from the [Releases](https://github.com/sreckoskocilic/zzlepuh/releases) page.
 2. Run it. It installs for the current user, so there's no admin prompt.
 3. Launch Zzlepuh from the Start menu or desktop shortcut.
 
-That's it. The next time you open the app it checks for a newer release and updates in the background, then restarts itself. The version it's running is shown at the bottom of the sidebar.
+That's it. Each time you open the app it checks for a newer release. If there is one, it shows a short update screen with a progress bar, installs it, and restarts. The version it's running is shown at the bottom of the sidebar.
 
 ## The games
 
@@ -36,7 +36,11 @@ A card game against the computer, for 2 to 4 players. Play a card to capture car
 
 ## Hints and checking
 
-Every puzzle has a **Hint** button that fills in one cell you could have worked out, and a **Check** button that flags any mistakes so far. Use them when you're stuck; skip them if you want a clean solve.
+Every puzzle has a **Hint** button and a **Check** button. Check flags all your mistakes so far. Hint points out one wrong cell if you have any, without fixing it; asking again before you touch that cell doesn't count as another hint. With no mistakes, Hint fills in one cell you could have worked out. Use them when you're stuck; skip them if you want a clean solve.
+
+**Reset** clears the board but keeps the clock running.
+
+Every puzzle comes in Easy, Medium and Hard. The biggest sizes (Bimaru 12×12, Nonogram 25×25 Medium and Hard) are prepared in the background after launch, so they stay greyed out for a few seconds until a puzzle is ready.
 
 ## Screenshots
 

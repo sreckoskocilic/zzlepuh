@@ -32,8 +32,7 @@ class StatsStore {
 
 	private async snapshotSaved(gameId: string): Promise<GameStats | null> {
 		try {
-			// $state.snapshot unwraps the reactive proxy to a plain object; a raw
-			// structuredClone of the proxy throws DataCloneError.
+			// structuredClone of the reactive proxy throws DataCloneError; snapshot it first.
 			return $state.snapshot(await this.loadSaved(gameId)) as GameStats;
 		} catch {
 			return null;

@@ -3,9 +3,7 @@ use rand::Rng;
 use super::solver;
 use super::types::*;
 
-/// Random Latin-square attempts before giving up on a puzzle.
 const MAX_LATIN_ATTEMPTS: usize = 50;
-/// Cage-partition attempts per Latin square before regenerating the square.
 const MAX_CAGE_ATTEMPTS: usize = 10;
 
 pub fn generate(size: usize, difficulty: &str) -> Option<CalcudokuSolution> {
@@ -124,8 +122,6 @@ fn generate_cages(
     cages
 }
 
-/// Grow a cage from `seed` up to `target_size` cells by random adjacent accretion,
-/// marking each claimed cell in `used`. Stops early if it runs out of free neighbours.
 fn grow_cage(
     seed: (usize, usize),
     size: usize,
@@ -165,7 +161,6 @@ fn grow_cage(
     cage_cells
 }
 
-/// Assign an operation/target derived from the solution values and record the cage.
 fn finalize_cage(
     cages: &mut Vec<Cage>,
     cells: Vec<(usize, usize)>,
@@ -236,9 +231,6 @@ fn assign_operation(
 mod tests {
     use super::*;
 
-    /// Full validity of a generated calcudoku: Latin-square rows/cols, cages cover
-    /// every cell exactly once, each cage's arithmetic matches the solution, the
-    /// puzzle is uniquely solvable, and easy puzzles avoid multiply/divide.
     fn assert_valid_calcudoku(sol: &CalcudokuSolution, difficulty: &str) {
         let grid = &sol.solution;
         let n = sol.puzzle.size;

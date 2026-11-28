@@ -37,7 +37,6 @@ class BimaruState {
 		return this.puzzle !== null && !this.isComplete;
 	}
 
-	/** True while a win validation is in flight — the grid is full and being checked. */
 	get isValidatingSolution(): boolean {
 		return this.isValidating;
 	}
@@ -140,7 +139,6 @@ class BimaruState {
 				this.lastErrorHint = key;
 				return true;
 			}
-			// Computed against the grid at call time; don't clobber a move made since.
 			if (this.grid[hint.row][hint.col] !== 'empty') return false;
 
 			const changes: CellChange[] = [];
@@ -226,8 +224,6 @@ class BimaruState {
 				this.puzzle.hints
 			);
 
-			// Bail if a newer check started (out-of-order resolution would otherwise
-			// overwrite fresher errors with this stale result).
 			if (this.gameId !== capturedGameId || seq !== this.checkSeq) return;
 			this.flashErrors(errors);
 		} catch { /* check failed */ }
