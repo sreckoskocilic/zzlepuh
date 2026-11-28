@@ -8,6 +8,7 @@
 	import Leaderboard from '$lib/components/Leaderboard.svelte';
 	import { listNonogramPictures } from '$lib/services/nonogram-tauri';
 	import { timer } from '$lib/stores/timer.svelte';
+	import { puzzlePool } from '$lib/stores/puzzle-pool.svelte';
 	import { statsStore } from '$lib/stores/stats.svelte';
 	import { leaderboardStore } from '$lib/stores/leaderboard.svelte';
 	import type { Difficulty } from '$lib/types/game';
@@ -27,8 +28,8 @@
 		timer.setElapsed(nonogramState.savedElapsedMs);
 		if (!nonogramState.isComplete) timer.start();
 	});
+	onMount(() => puzzlePool.watch());
 	onDestroy(() => {
-		mounted = false;
 		timer.pause();
 		if (nonogramState.puzzle) nonogramState.savedElapsedMs = timer.elapsedMs;
 		if (winTimeout) clearTimeout(winTimeout);
@@ -46,7 +47,6 @@
 
 	let difficulty: Difficulty = $state('medium');
 	let gridSize: GridSize = $state(10);
-	let mounted = true;
 	let winTimeout: ReturnType<typeof setTimeout> | null = null;
 	let showLeaderboard = $state(false);
 	let lastRank = $state<{ rank: number | null; difficulty: Difficulty; size: GridSize } | null>(null);
@@ -80,10 +80,9 @@
 		lastRank = null;
 		const before = nonogramState.currentGameId;
 		await nonogramState.startNewGame(d, size, size);
+		void puzzlePool.refresh();
 		if (nonogramState.currentGameId === before) return;
 		if (abandoning && nonogramState.winRecordedForGameId !== before) statsStore.recordLoss('nonogram');
-		// The timer is shared; a page left mid-generation must not reset another game's clock.
-		if (mounted) timer.restart();
 	}
 
 	async function handlePlayPicture(id: string) {
@@ -96,7 +95,6 @@
 		await nonogramState.startPictureGame(id);
 		if (nonogramState.currentGameId === before) return;
 		if (abandoning && nonogramState.winRecordedForGameId !== before) statsStore.recordLoss('nonogram');
-		if (mounted) timer.restart();
 	}
 
 	function handleHint() {
@@ -109,7 +107,6 @@
 
 	function handleReset() {
 		nonogramState.reset();
-		timer.restart();
 	}
 
 	function handleCellPaintDown(row: number, col: number, button: number) {
@@ -159,8 +156,17 @@
 		}
 	});
 
+	// Restart on a new game from whichever page instance is mounted when generation finishes.
+	let seenGameId = nonogramState.currentGameId;
+	$effect(() => {
+		const gid = nonogramState.currentGameId;
+		if (gid === seenGameId) return;
+		seenGameId = gid;
+		untrack(() => timer.restart());
+	});
+
 	// Resume the paused timer when an undo reopens an already-won game (same gameId).
-	// New game / reset bump or keep gameId but call timer.restart() themselves, so skip those.
+	// A new game changes gameId, so it is skipped here.
 	let prevComplete = false;
 	let prevGameId = -1;
 	$effect(() => {
@@ -204,6 +210,7 @@
 				onReset={handleReset}
 				bind:difficulty
 				bind:gridSize
+				isReady={(d, s) => puzzlePool.isReady('nonogram', s, d)}
 			/>
 		</div>
 
@@ -258,6 +265,7 @@
 						hintsUsed={nonogramState.hintsUsed}
 						elapsedMs={timer.elapsedMs}
 						leaderboardRank={lastRank?.rank ?? null}
+						playAgainDisabled={!puzzlePool.isReady('nonogram', gridSize, difficulty)}
 						onNewGame={() => handleNewGame(difficulty, gridSize)}
 					/>
 				{/if}

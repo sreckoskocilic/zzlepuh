@@ -14,7 +14,8 @@
 		onCheck,
 		onReset,
 		difficulty = $bindable('medium'),
-		gridSize = $bindable(10 as GridSize)
+		gridSize = $bindable(10 as GridSize),
+		isReady = () => true
 	}: {
 		isGenerating?: boolean;
 		isActive?: boolean;
@@ -26,14 +27,17 @@
 		onReset: () => void;
 		difficulty?: Difficulty;
 		gridSize?: GridSize;
+		isReady?: (d: Difficulty, size: GridSize) => boolean;
 	} = $props();
+
+	const ready = $derived(isReady(difficulty, gridSize));
 
 	let pictureId = $state('');
 </script>
 
 <div class="controls">
-	<button class="btn-primary" data-testid="btn-new-game" onclick={() => onNewGame(difficulty, gridSize)} disabled={isGenerating}>
-		{isGenerating ? 'Generating...' : 'New Game'}
+	<button class="btn-primary" data-testid="btn-new-game" onclick={() => onNewGame(difficulty, gridSize)} disabled={isGenerating || !ready}>
+		{isGenerating ? 'Generating...' : ready ? 'New Game' : 'Preparing...'}
 	</button>
 	<button class="btn" data-testid="btn-hint" onclick={onHint} disabled={!isActive}>Hint</button>
 	<button class="btn" data-testid="btn-check" onclick={onCheck} disabled={!isActive}>Check</button>
@@ -41,16 +45,16 @@
 
 	<div class="selectors">
 		<select class="select" data-testid="size-select" bind:value={gridSize}>
-			<option value={5}>5×5</option>
-			<option value={10}>10×10</option>
-			<option value={15}>15×15</option>
-			<option value={20}>20×20</option>
-			<option value={25}>25×25</option>
+			<option value={5} disabled={!isReady(difficulty, 5)}>5×5</option>
+			<option value={10} disabled={!isReady(difficulty, 10)}>10×10</option>
+			<option value={15} disabled={!isReady(difficulty, 15)}>15×15</option>
+			<option value={20} disabled={!isReady(difficulty, 20)}>20×20</option>
+			<option value={25} disabled={!isReady(difficulty, 25)}>25×25</option>
 		</select>
 		<select class="select" data-testid="difficulty-select" bind:value={difficulty}>
-			<option value="easy">Easy</option>
-			<option value="medium">Medium</option>
-			<option value="hard">Hard</option>
+			<option value="easy" disabled={!isReady('easy', gridSize)}>Easy</option>
+			<option value="medium" disabled={!isReady('medium', gridSize)}>Medium</option>
+			<option value="hard" disabled={!isReady('hard', gridSize)}>Hard</option>
 		</select>
 
 		{#if pictures?.length}

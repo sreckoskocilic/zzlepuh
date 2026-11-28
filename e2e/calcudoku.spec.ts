@@ -108,6 +108,19 @@ test.describe('Calcudoku', () => {
 		await expect(calc.cell(0, 0)).toContainText('1');
 	});
 
+	test('hint corrects a wrong cell first', async () => {
+		await calc.sizeSelect.selectOption('4');
+		await calc.startNewGame();
+
+		await calc.cell(1, 1).click();
+		await calc.page.keyboard.press('3');
+		await expect(calc.cell(1, 1)).toContainText('3');
+		await calc.btnHint.click();
+
+		await expect(calc.cell(1, 1)).toContainText('4');
+		await expect(calc.cell(0, 0)).not.toContainText('1');
+	});
+
 	test('reset clears all player input', async () => {
 		await calc.sizeSelect.selectOption('4');
 		await calc.startNewGame();

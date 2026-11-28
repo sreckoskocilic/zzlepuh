@@ -255,13 +255,16 @@ export async function injectTauriMock(page: Page, opts: MockOptions & { easy?: b
 						];
 						for (let r = 0; r < grid.length; r++) {
 							for (let c = 0; c < grid[r].length; c++) {
+								const cell = grid[r][c];
+								if ((cell === 'filled' && !nSol[r][c]) || (cell === 'marked' && nSol[r][c])) {
+									return { row: r, col: c, filled: nSol[r][c], reason: 'test hint', is_correction: true };
+								}
+							}
+						}
+						for (let r = 0; r < grid.length; r++) {
+							for (let c = 0; c < grid[r].length; c++) {
 								if (grid[r][c] === 'empty') {
-									return {
-										row: r,
-										col: c,
-										filled: nSol[r][c],
-										reason: 'test hint'
-									};
+									return { row: r, col: c, filled: nSol[r][c], reason: 'test hint', is_correction: false };
 								}
 							}
 						}
@@ -334,8 +337,15 @@ export async function injectTauriMock(page: Page, opts: MockOptions & { easy?: b
 						];
 						for (let r = 0; r < cSol.length; r++) {
 							for (let c = 0; c < cSol[r].length; c++) {
+								if (grid[r][c] !== 0 && grid[r][c] !== cSol[r][c]) {
+									return { row: r, col: c, value: cSol[r][c], reason: 'test hint', is_correction: true };
+								}
+							}
+						}
+						for (let r = 0; r < cSol.length; r++) {
+							for (let c = 0; c < cSol[r].length; c++) {
 								if (grid[r][c] === 0) {
-									return { row: r, col: c, value: cSol[r][c], reason: 'test hint' };
+									return { row: r, col: c, value: cSol[r][c], reason: 'test hint', is_correction: false };
 								}
 							}
 						}
@@ -457,6 +467,8 @@ export async function injectTauriMock(page: Page, opts: MockOptions & { easy?: b
 					if (cmd === 'plugin:store|length') return 0;
 					if (cmd === 'plugin:store|entries') return [];
 					if (cmd === 'plugin:resources|close') return null;
+					if (cmd === 'stored_data_present') return false;
+					if (cmd === 'puzzle_pool_status') return (window as any).__POOL_STATUS__ ?? [];
 
 					return null;
 				}

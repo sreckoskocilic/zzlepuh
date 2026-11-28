@@ -9,23 +9,30 @@ pub fn get_hint(
     puzzle: &CalcudokuPuzzle,
     player_grid: &[Vec<u8>],
 ) -> Option<CalcudokuHint> {
-    let solution =
-        solver::solve_with_partial_timed(puzzle, Some(&player_grid.to_vec()), SOLVE_TIMEOUT)?;
+    let solution = solver::solve_with_partial_timed(puzzle, None, SOLVE_TIMEOUT)?;
 
     let n = puzzle.size;
-    for r in 0..n {
-        for c in 0..n {
-            if player_grid[r][c] == 0 {
-                return Some(CalcudokuHint {
-                    row: r,
-                    col: c,
-                    value: solution[r][c],
-                    reason: format!("This cell should be {}", solution[r][c]),
-                });
-            }
-        }
+    let cells = || (0..n).flat_map(|r| (0..n).map(move |c| (r, c)));
+
+    if let Some((r, c)) = cells().find(|&(r, c)| player_grid[r][c] != 0 && player_grid[r][c] != solution[r][c]) {
+        return Some(CalcudokuHint {
+            row: r,
+            col: c,
+            value: solution[r][c],
+            reason: format!("This cell is wrong — it should be {}", solution[r][c]),
+            is_correction: true,
+        });
     }
-    None
+
+    cells()
+        .find(|&(r, c)| player_grid[r][c] == 0)
+        .map(|(r, c)| CalcudokuHint {
+            row: r,
+            col: c,
+            value: solution[r][c],
+            reason: format!("This cell should be {}", solution[r][c]),
+            is_correction: false,
+        })
 }
 
 #[cfg(test)]
@@ -60,5 +67,16 @@ mod tests {
         let sol = generator::generate(4, "easy").unwrap();
         let hint = get_hint(&sol.puzzle, &sol.solution);
         assert!(hint.is_none());
+    }
+
+    #[test]
+    fn test_hint_corrects_wrong_cell() {
+        let sol = generator::generate(4, "easy").unwrap();
+        let mut grid = vec![vec![0u8; 4]; 4];
+        grid[1][2] = sol.solution[1][2] % 4 + 1;
+        let h = get_hint(&sol.puzzle, &grid).unwrap();
+        assert!(h.is_correction);
+        assert_eq!((h.row, h.col), (1, 2));
+        assert_eq!(h.value, sol.solution[1][2]);
     }
 }

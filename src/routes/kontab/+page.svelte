@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { kontabState } from '$lib/games/kontab/state.svelte';
 	import { kontabNames } from '$lib/games/kontab/names.svelte';
 	import { sortHand, type Card } from '$lib/types/kontab';
@@ -34,13 +34,20 @@
 
 	onMount(() => {
 		kontabNames.load();
+		kontabState.resumeClock();
 		if (!kontabState.game) void kontabState.newGame();
 	});
+	onDestroy(() => kontabState.pauseClock());
 </script>
 
 <div class="page" data-testid="kontab-page">
 	{#if kontabState.error}
 		<p class="error" data-testid="kontab-error">{kontabState.error}</p>
+		{#if !game}
+			<button class="retry" data-testid="kontab-retry" disabled={kontabState.busy} onclick={() => kontabState.newGame()}>
+				Try again
+			</button>
+		{/if}
 	{/if}
 
 	{#if game}
@@ -140,6 +147,24 @@
 	.error {
 		color: #e06666;
 		font-size: 0.85rem;
+	}
+
+	.retry {
+		align-self: flex-start;
+		background: #207959;
+		color: #e9e1e1;
+		border: none;
+		border-radius: 6px;
+		padding: 0.5rem 1.1rem;
+		font-family: inherit;
+		font-weight: 600;
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+
+	.retry:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 
 	/* ===== Hearts arena: rectangle of 4 hands around the talon ===== */

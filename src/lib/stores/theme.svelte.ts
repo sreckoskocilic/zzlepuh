@@ -15,7 +15,7 @@ class ThemeStore {
 	private userChose = false;
 
 	async init() {
-		const saved = await getData<ThemeName>('theme');
+		const saved = await getData<ThemeName>('theme').catch(() => null);
 		if (!this.userChose && saved && THEMES.some((t) => t.id === saved)) {
 			this.current = saved;
 		}

@@ -23,7 +23,6 @@
 		if (!calcudokuState.isComplete) timer.start();
 	});
 	onDestroy(() => {
-		mounted = false;
 		timer.pause();
 		if (calcudokuState.puzzle) calcudokuState.savedElapsedMs = timer.elapsedMs;
 		if (winTimeout) clearTimeout(winTimeout);
@@ -31,7 +30,6 @@
 
 	let difficulty: Difficulty = $state('medium');
 	let gridSize: GridSize = $state(6);
-	let mounted = true;
 	let winTimeout: ReturnType<typeof setTimeout> | null = null;
 	let showLeaderboard = $state(false);
 	let lastRank = $state<{ rank: number | null; difficulty: Difficulty; size: GridSize } | null>(null);
@@ -61,8 +59,6 @@
 		await calcudokuState.startNewGame(d, size);
 		if (calcudokuState.currentGameId === before) return;
 		if (abandoning && calcudokuState.winRecordedForGameId !== before) statsStore.recordLoss('calcudoku');
-		// The timer is shared; a page left mid-generation must not reset another game's clock.
-		if (mounted) timer.restart();
 	}
 
 	function handleHint() {
@@ -75,7 +71,6 @@
 
 	function handleReset() {
 		calcudokuState.reset();
-		timer.restart();
 	}
 
 	function handleCellClick(row: number, col: number) {
@@ -158,8 +153,17 @@
 		}
 	});
 
+	// Restart on a new game from whichever page instance is mounted when generation finishes.
+	let seenGameId = calcudokuState.currentGameId;
+	$effect(() => {
+		const gid = calcudokuState.currentGameId;
+		if (gid === seenGameId) return;
+		seenGameId = gid;
+		untrack(() => timer.restart());
+	});
+
 	// Resume the paused timer when an undo reopens an already-won game (same gameId).
-	// New game / reset bump or keep gameId but call timer.restart() themselves, so skip those.
+	// A new game changes gameId, so it is skipped here.
 	let prevComplete = false;
 	let prevGameId = -1;
 	$effect(() => {

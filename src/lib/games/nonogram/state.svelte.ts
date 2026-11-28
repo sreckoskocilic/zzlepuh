@@ -166,12 +166,11 @@ class NonogramState {
 			);
 
 			if (!hint || this.gameId !== capturedGameId) return false;
-			// The deduction was computed against the grid at call time; if the player
-			// has since touched the target cell, applying it would clobber their move.
-			if (this.grid[hint.row][hint.col] !== 'empty') return false;
-
 			const prev = this.grid[hint.row][hint.col];
 			const next: CellState = hint.filled ? 'filled' : 'marked';
+			// Computed against the grid at call time; don't clobber a move made since.
+			if (hint.is_correction ? prev === next : prev !== 'empty') return false;
+
 			this.undoStack.push({ changes: [{ row: hint.row, col: hint.col, prev, next }] });
 			this.grid[hint.row][hint.col] = next;
 			this.hintsUsed++;

@@ -1,4 +1,7 @@
+use std::sync::Arc;
+
 use crate::games::nonogram::{generator, hint, pictures, solver, types::*};
+use crate::pool::PuzzlePool;
 use serde::Serialize;
 
 /// Anonymous catalog entry — no title, so the picker can't spoil the image.
@@ -33,12 +36,18 @@ pub fn generate_nonogram_picture(id: String) -> Result<NonogramPuzzle, String> {
 
 #[tauri::command]
 pub async fn generate_nonogram_puzzle(
+    pool: tauri::State<'_, Arc<PuzzlePool>>,
     difficulty: String,
     rows: Option<usize>,
     cols: Option<usize>,
 ) -> Result<NonogramPuzzle, String> {
     let rows = rows.unwrap_or(10).clamp(5, 25);
     let cols = cols.unwrap_or(10).clamp(5, 25);
+    if rows == cols {
+        if let Some(puzzle) = pool.take_nonogram(rows, &difficulty) {
+            return Ok(puzzle);
+        }
+    }
 
     tauri::async_runtime::spawn_blocking(move || {
         generator::generate(rows, cols, &difficulty)

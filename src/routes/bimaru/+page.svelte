@@ -6,6 +6,7 @@
 	import Controls from '$lib/games/bimaru/Controls.svelte';
 	import WinOverlay from '$lib/components/WinOverlay.svelte';
 	import { timer } from '$lib/stores/timer.svelte';
+	import { puzzlePool } from '$lib/stores/puzzle-pool.svelte';
 	import { statsStore } from '$lib/stores/stats.svelte';
 	import { leaderboardStore } from '$lib/stores/leaderboard.svelte';
 	import Leaderboard from '$lib/components/Leaderboard.svelte';
@@ -23,8 +24,8 @@
 		timer.setElapsed(bimaruState.savedElapsedMs);
 		if (!bimaruState.isComplete) timer.start();
 	});
+	onMount(() => puzzlePool.watch());
 	onDestroy(() => {
-		mounted = false;
 		timer.pause();
 		if (bimaruState.puzzle) bimaruState.savedElapsedMs = timer.elapsedMs;
 		if (winTimeout) clearTimeout(winTimeout);
@@ -32,7 +33,6 @@
 
 	let difficulty: Difficulty = $state('medium');
 	let gridSize: GridSize = $state(10);
-	let mounted = true;
 	let winTimeout: ReturnType<typeof setTimeout> | null = null;
 	let showLeaderboard = $state(false);
 	let lastRank = $state<{ rank: number | null; difficulty: Difficulty; size: GridSize } | null>(null);
@@ -63,10 +63,9 @@
 		lastRank = null;
 		const before = bimaruState.currentGameId;
 		await bimaruState.startNewGame(d, size, size);
+		void puzzlePool.refresh();
 		if (bimaruState.currentGameId === before) return;
 		if (abandoning && bimaruState.winRecordedForGameId !== before) statsStore.recordLoss('bimaru');
-		// The timer is shared; a page left mid-generation must not reset another game's clock.
-		if (mounted) timer.restart();
 	}
 
 	function handleHint() {
@@ -79,7 +78,6 @@
 
 	function handleReset() {
 		bimaruState.reset();
-		timer.restart();
 	}
 
 	function handleCellClick(row: number, col: number) {
@@ -130,8 +128,17 @@
 		}
 	});
 
+	// Restart on a new game from whichever page instance is mounted when generation finishes.
+	let seenGameId = bimaruState.currentGameId;
+	$effect(() => {
+		const gid = bimaruState.currentGameId;
+		if (gid === seenGameId) return;
+		seenGameId = gid;
+		untrack(() => timer.restart());
+	});
+
 	// Resume the paused timer when an undo reopens an already-won game (same gameId).
-	// New game / reset bump or keep gameId but call timer.restart() themselves, so skip those.
+	// A new game changes gameId, so it is skipped here.
 	let prevComplete = false;
 	let prevGameId = -1;
 	$effect(() => {
@@ -173,6 +180,7 @@
 				onReset={handleReset}
 				bind:difficulty
 				bind:gridSize
+				isReady={(d, s) => puzzlePool.isReady('bimaru', s, d)}
 			/>
 		</div>
 
@@ -218,6 +226,7 @@
 						hintsUsed={bimaruState.hintsUsed}
 						elapsedMs={timer.elapsedMs}
 						leaderboardRank={lastRank?.rank ?? null}
+						playAgainDisabled={!puzzlePool.isReady('bimaru', gridSize, difficulty)}
 						onNewGame={() => handleNewGame(difficulty, gridSize)}
 					/>
 				{/if}

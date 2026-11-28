@@ -199,11 +199,10 @@ class CalcudokuState {
 		try {
 			const hint = await getCalcudokuHint(this.grid, this.puzzle);
 			if (!hint || this.gameId !== capturedGameId) return false;
-			// The deduction was computed against the grid at call time; if the player
-			// has since filled the target cell, applying it would clobber their move.
-			if (this.grid[hint.row][hint.col] !== 0) return false;
-
 			const prev = this.grid[hint.row][hint.col];
+			// Computed against the grid at call time; don't clobber a move made since.
+			if (hint.is_correction ? prev === hint.value : prev !== 0) return false;
+
 			const prevNotes = [...this.notes[hint.row][hint.col]];
 			this.undoStack.push({
 				changes: [

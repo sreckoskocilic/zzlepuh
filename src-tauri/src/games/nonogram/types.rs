@@ -33,6 +33,7 @@ pub struct NonogramHint {
     pub col: usize,
     pub filled: bool,
     pub reason: String,
+    pub is_correction: bool,
 }
 
 pub fn clues_from_line(line: &[bool]) -> Vec<usize> {

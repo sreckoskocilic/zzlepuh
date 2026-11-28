@@ -3,11 +3,13 @@
 		hintsUsed = 0,
 		elapsedMs = 0,
 		leaderboardRank = null,
+		playAgainDisabled = false,
 		onNewGame
 	}: {
 		hintsUsed?: number;
 		elapsedMs?: number;
 		leaderboardRank?: number | null;
+		playAgainDisabled?: boolean;
 		onNewGame: () => void;
 	} = $props();
 
@@ -34,7 +36,9 @@
 		{#if leaderboardRank !== null}
 			<p class="rank-msg">#{leaderboardRank + 1} on the leaderboard!</p>
 		{/if}
-		<button class="btn-play" data-testid="btn-play-again" onclick={onNewGame}>Play Again</button>
+		<button class="btn-play" data-testid="btn-play-again" onclick={onNewGame} disabled={playAgainDisabled}>
+			{playAgainDisabled ? 'Preparing...' : 'Play Again'}
+		</button>
 	</div>
 </div>
 

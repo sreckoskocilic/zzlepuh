@@ -103,13 +103,18 @@ fn subset_hits_target(cards: &[Card], target: u8) -> bool {
     extra % 10 == 0 && extra / 10 <= aces
 }
 
+// Most points first, most cards on a tie: a card weighs points * 64 + 1 (64 > any card count).
+fn carry_weight(cards: &[Card]) -> u32 {
+    cards.iter().map(|c| card_points(c) * 64 + 1).sum()
+}
+
 pub fn max_carry_indices(table: &[Card], value: u8) -> Vec<Vec<usize>> {
     let n = table.len();
     if n == 0 || n > 24 {
         return greedy_carry(table, value);
     }
     let full: u32 = (1u32 << n) - 1;
-    let mut memo: HashMap<u32, (usize, Vec<Vec<usize>>)> = HashMap::new();
+    let mut memo: HashMap<u32, (u32, Vec<Vec<usize>>)> = HashMap::new();
     best_carry(table, value, full, &mut memo).1
 }
 
@@ -117,8 +122,8 @@ fn best_carry(
     table: &[Card],
     value: u8,
     avail: u32,
-    memo: &mut HashMap<u32, (usize, Vec<Vec<usize>>)>,
-) -> (usize, Vec<Vec<usize>>) {
+    memo: &mut HashMap<u32, (u32, Vec<Vec<usize>>)>,
+) -> (u32, Vec<Vec<usize>>) {
     if avail == 0 {
         return (0, Vec::new());
     }
@@ -133,8 +138,8 @@ fn best_carry(
     let mut groups = Vec::new();
     enumerate_groups(table, value, rest, first, 1u32 << first, &mut groups);
     for group_mask in groups {
-        let (cnt, mut sub) = best_carry(table, value, avail & !group_mask, memo);
-        let total = cnt + group_mask.count_ones() as usize;
+        let (w, mut sub) = best_carry(table, value, avail & !group_mask, memo);
+        let total = w + carry_weight(&mask_to_cards(table, group_mask));
         if total > best.0 {
             sub.push(mask_to_indices(group_mask));
             best = (total, sub);
@@ -218,12 +223,13 @@ fn mask_to_cards(table: &[Card], mask: u32) -> Vec<Card> {
 pub fn best_play(table: &[Card], card: &Card) -> (u8, Vec<Vec<Card>>) {
     let mut best_value = card.capture_values()[0];
     let mut best_groups: Vec<Vec<usize>> = Vec::new();
-    let mut best_count = 0usize;
+    let mut best_weight = 0u32;
     for &value in &card.capture_values() {
         let groups = max_carry_indices(table, value);
-        let count: usize = groups.iter().map(|g| g.len()).sum();
-        if count > best_count {
-            best_count = count;
+        let cards: Vec<Card> = groups.iter().flatten().map(|&i| table[i]).collect();
+        let weight = carry_weight(&cards);
+        if weight > best_weight {
+            best_weight = weight;
             best_groups = groups;
             best_value = value;
         }
@@ -300,8 +306,8 @@ pub fn apply_move(state: &GameState, card: &Card) -> Result<ApplyResult, String>
         deal_breakdown: None,
     };
 
-    if let Some(loser) = first_to_cross(&state.scores, state.target) {
-        state.phase = Phase::GameOver { loser };
+    if state.scores[p] >= state.target {
+        state.phase = Phase::GameOver { loser: p };
         return Ok(ApplyResult {
             state,
             events: vec![event],
@@ -329,27 +335,32 @@ pub fn apply_move(state: &GameState, card: &Card) -> Result<ApplyResult, String>
 }
 
 fn finish_deal(state: &mut GameState, fallback: usize) -> Vec<ScoreBreakdown> {
+    let mut loser = None;
+    let mut award = |state: &mut GameState, p: usize, pts: u32| {
+        state.deal_scores[p] += pts;
+        state.scores[p] += pts;
+        if loser.is_none() && state.scores[p] >= state.target {
+            loser = Some(p);
+        }
+    };
+
     if !state.table.is_empty() {
         let taker = state.last_capturer.unwrap_or(fallback);
         let leftover = std::mem::take(&mut state.table);
         let pts: u32 = leftover.iter().map(card_points).sum();
         state.piles[taker].extend(leftover);
-        state.deal_scores[taker] += pts;
-        state.scores[taker] += pts;
+        award(state, taker, pts);
     }
 
     if let Some(leader) = most_cards_leader(&state.piles) {
-        state.deal_scores[leader] += 3;
-        state.scores[leader] += 3;
+        award(state, leader, 3);
     }
 
     let breakdown = score_deal(state);
-
-    if let Some(loser) = first_to_cross(&state.scores, state.target) {
-        state.phase = Phase::GameOver { loser };
-    } else {
-        state.phase = Phase::DealComplete;
-    }
+    state.phase = match loser {
+        Some(loser) => Phase::GameOver { loser },
+        None => Phase::DealComplete,
+    };
     breakdown
 }
 
@@ -413,10 +424,6 @@ fn most_cards_leader(piles: &[Vec<Card>]) -> Option<usize> {
     } else {
         None
     }
-}
-
-fn first_to_cross(scores: &[u32], target: u32) -> Option<usize> {
-    (0..scores.len()).find(|&p| scores[p] >= target)
 }
 
 #[cfg(test)]
@@ -631,12 +638,60 @@ mod tests {
     }
 
     #[test]
-    fn first_to_cross_breaks_ties_by_seat_order() {
-        assert_eq!(first_to_cross(&[20, 30], 51), None);
-        assert_eq!(first_to_cross(&[60, 30], 51), Some(0));
-        assert_eq!(first_to_cross(&[30, 55], 51), Some(1));
-        assert_eq!(first_to_cross(&[53, 58], 51), Some(0));
-        assert_eq!(first_to_cross(&[40, 60, 55], 51), Some(1));
+    fn deal_end_loser_is_whoever_reaches_target_first() {
+        let mut s = new_game(2, 51, Some(1));
+        s.deck = Vec::new();
+        s.scores = vec![49, 50];
+        s.deal_scores = vec![0; 2];
+        s.tablas = vec![0; 2];
+        s.piles = vec![
+            vec![c(3, Suit::Clubs), c(4, Suit::Clubs), c(5, Suit::Clubs), c(6, Suit::Clubs), c(7, Suit::Clubs)],
+            vec![c(8, Suit::Clubs)],
+        ];
+        s.last_capturer = Some(1);
+        s.table = vec![c(10, Suit::Hearts)];
+        s.hands[0] = vec![c(3, Suit::Diamonds)];
+        s.hands[1] = vec![c(4, Suit::Spades)];
+        s.current = 0;
+
+        let r0 = apply_move(&s, &c(3, Suit::Diamonds)).unwrap();
+        let r1 = apply_move(&r0.state, &c(4, Suit::Spades)).unwrap();
+
+        // Seat 1 takes the leftover 10 and reaches 51 before seat 0's +3 brings it to 52.
+        assert_eq!(r1.state.scores, vec![52, 51]);
+        assert_eq!(r1.state.phase, Phase::GameOver { loser: 1 });
+    }
+
+    #[test]
+    fn capture_prefers_points_over_an_equal_card_count() {
+        let table = vec![c(3, Suit::Spades), c(2, Suit::Hearts), c(2, Suit::Clubs)];
+        let (_, groups) = best_play(&table, &c(5, Suit::Diamonds));
+        let taken: Vec<Card> = groups.iter().flatten().copied().collect();
+        assert_eq!(taken.len(), 2);
+        assert!(taken.contains(&c(2, Suit::Clubs)));
+    }
+
+    #[test]
+    fn capture_never_takes_fewer_points_than_some_single_group() {
+        let mut rng = StdRng::seed_from_u64(7);
+        let deck = full_deck();
+        for _ in 0..400 {
+            let mut d = deck.clone();
+            d.shuffle(&mut rng);
+            let table: Vec<Card> = d[..8].to_vec();
+            let card = d[8];
+            let (_, groups) = best_play(&table, &card);
+            let chosen: Vec<Card> = groups.iter().flatten().copied().collect();
+            let chosen_w = carry_weight(&chosen);
+            for &value in &card.capture_values() {
+                for mask in 1u32..(1 << table.len()) {
+                    let sub = mask_to_cards(&table, mask);
+                    if subset_hits_target(&sub, value) {
+                        assert!(carry_weight(&sub) <= chosen_w, "{card:?} on {table:?}: {sub:?} beats {chosen:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

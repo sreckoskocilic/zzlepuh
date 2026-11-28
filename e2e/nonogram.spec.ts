@@ -58,6 +58,45 @@ test.describe('Nonogram', () => {
 		expect(filledAfter + markedAfter).toBeGreaterThan(filledBefore + markedBefore);
 	});
 
+	test('hint corrects a wrong cell first', async () => {
+		await nono.sizeSelect.selectOption('5');
+		await nono.startNewGame();
+
+		await nono.cell(0, 2).click();
+		await expect(nono.cell(0, 2)).toHaveClass(/filled/);
+		await nono.btnHint.click();
+
+		await expect(nono.cell(0, 2)).toHaveClass(/marked/);
+		await expect(nono.cell(0, 0)).not.toHaveClass(/filled/);
+	});
+
+	test('new game finishing after leaving and returning starts its own clock', async ({ page }) => {
+		await page.addInitScript(() => {
+			const internals = (window as any).__TAURI_INTERNALS__;
+			const invoke = internals.invoke;
+			internals.invoke = async (cmd: string, args?: any) => {
+				const delay = (window as any).__GEN_DELAY__;
+				if (cmd === 'generate_nonogram_puzzle' && delay) await new Promise((r) => setTimeout(r, delay));
+				return invoke(cmd, args);
+			};
+		});
+		await nono.goto();
+		await nono.sizeSelect.selectOption('5');
+		await nono.startNewGame();
+		await nono.cell(0, 0).click();
+		await expect(nono.timer).toHaveText('00:03', { timeout: 5000 });
+
+		await page.evaluate(() => ((window as any).__GEN_DELAY__ = 2000));
+		await nono.btnNewGame.click();
+		await page.locator('nav.sidebar a[href="/bimaru"]').click();
+		await expect(page).toHaveURL(/bimaru/);
+		await page.locator('nav.sidebar a[href="/nonogram"]').click();
+		await expect(page).toHaveURL(/nonogram/);
+
+		await expect(nono.cell(0, 0)).not.toHaveClass(/filled/, { timeout: 5000 });
+		await expect(nono.timer).toHaveText(/^00:0[01]$/);
+	});
+
 	test('reset clears all player moves', async () => {
 		await nono.sizeSelect.selectOption('5');
 		await nono.startNewGame();
@@ -69,6 +108,14 @@ test.describe('Nonogram', () => {
 		await nono.btnReset.click();
 		await expect(nono.filledCells).toHaveCount(0);
 		await expect(nono.markedCells).toHaveCount(0);
+	});
+
+	test('reset keeps the clock running', async () => {
+		await nono.sizeSelect.selectOption('5');
+		await nono.startNewGame();
+		await expect(nono.timer).toHaveText('00:02', { timeout: 4000 });
+		await nono.btnReset.click();
+		await expect(nono.timer).not.toHaveText(/^00:0[01]$/);
 	});
 
 	test('hint and reset disabled before game, enabled after', async () => {

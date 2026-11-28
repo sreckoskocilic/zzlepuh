@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { load, Store } from '@tauri-apps/plugin-store';
 import { error } from '@tauri-apps/plugin-log';
 
@@ -23,6 +24,9 @@ async function openStores(): Promise<Stores> {
 		if (saved.length > 0) {
 			for (const [k, v] of saved) await primary.set(k, v);
 			await primary.save();
+		} else if (await invoke<boolean>('stored_data_present')) {
+			// Both files hold data yet opened empty (locked or corrupt): writing now would wipe them.
+			throw new Error('data files exist but could not be read; not writing this session');
 		}
 	}
 	if (!stamped) {
@@ -48,6 +52,7 @@ function getStores(): Promise<Stores> {
 	return storePromise;
 }
 
+/** Resolves null for a missing key; rejects when the data couldn't be read. */
 export async function getData<T>(key: string): Promise<T | null> {
 	try {
 		const { primary } = await getStores();
@@ -55,7 +60,7 @@ export async function getData<T>(key: string): Promise<T | null> {
 		return val ?? null;
 	} catch (e) {
 		logError(`load ${key}`, e);
-		return null;
+		throw e;
 	}
 }
 

@@ -132,8 +132,20 @@ pub fn has_unique_solution(
     rows: usize,
     cols: usize,
 ) -> bool {
-    let deadline = Instant::now() + SOLVE_TIMEOUT;
-    count_solutions_up_to(row_clues, col_clues, rows, cols, UNIQUENESS_LIMIT, deadline) == 1
+    has_unique_solution_timed(row_clues, col_clues, rows, cols, SOLVE_TIMEOUT)
+}
+
+fn has_unique_solution_timed(
+    row_clues: &[Vec<usize>],
+    col_clues: &[Vec<usize>],
+    rows: usize,
+    cols: usize,
+    timeout: Duration,
+) -> bool {
+    let deadline = Instant::now() + timeout;
+    let count = count_solutions_up_to(row_clues, col_clues, rows, cols, UNIQUENESS_LIMIT, deadline);
+    // A search cut off by the deadline may have missed a second solution.
+    count == 1 && Instant::now() < deadline
 }
 
 /// True if the Filled cells of a completed grid produce exactly the given row/col

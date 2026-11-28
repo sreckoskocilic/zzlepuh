@@ -37,6 +37,7 @@ pub struct CalcudokuHint {
     pub col: usize,
     pub value: u8,
     pub reason: String,
+    pub is_correction: bool,
 }
 
 pub fn check_cage_values(values: &[u8], operation: Operation, target: u32) -> bool {

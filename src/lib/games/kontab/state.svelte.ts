@@ -29,7 +29,8 @@ class KontabState {
 	error = $state<string | null>(null);
 	busy = $state(false);
 
-	private startedAt = 0;
+	private activeMs = 0;
+	private resumedAt: number | null = null;
 	private resultRecorded = false;
 	private movesInKrug = 0;
 
@@ -58,17 +59,23 @@ class KontabState {
 
 	async newGame(numPlayers = this.numPlayers, target = this.target): Promise<void> {
 		if (this.busy) return;
+		const phase = this.game?.phase.kind;
+		if (!this.resultRecorded && (phase === 'playing' || phase === 'deal_complete')) {
+			void statsStore.recordLoss('kontab');
+		}
 		this.numPlayers = numPlayers;
 		this.target = target;
 		this.error = null;
 		this.busy = true;
+		this.thinking = false;
 		this.resultRecorded = false;
 		this.showDealSummary = false;
 		this.dealSummary = null;
 		this.lastEvent = null;
 		this.krugCaptures = Array.from({ length: numPlayers }, () => []);
 		this.movesInKrug = 0;
-		this.startedAt = Date.now();
+		this.activeMs = 0;
+		this.resumedAt = Date.now();
 		try {
 			this.game = await startKontabGame(numPlayers, target);
 			await this.loop();
@@ -150,12 +157,29 @@ class KontabState {
 				return;
 			}
 			this.thinking = true;
-			await delay(AI_DELAY_MS);
-			const mv = await kontabAiMove($state.snapshot(this.game));
-			await this.apply(mv.card);
-			this.thinking = false;
+			try {
+				await delay(AI_DELAY_MS);
+				const mv = await kontabAiMove($state.snapshot(this.game));
+				await this.apply(mv.card);
+			} finally {
+				this.thinking = false;
+			}
 			await delay(this.lastEvent?.captured.length ? CAPTURE_SHOW_MS : 0);
 		}
+	}
+
+	resumeClock(): void {
+		this.resumedAt ??= Date.now();
+	}
+
+	pauseClock(): void {
+		if (this.resumedAt === null) return;
+		this.activeMs += Date.now() - this.resumedAt;
+		this.resumedAt = null;
+	}
+
+	private elapsedMs(): number {
+		return this.activeMs + (this.resumedAt === null ? 0 : Date.now() - this.resumedAt);
 	}
 
 	private recordResult(): void {
@@ -163,7 +187,7 @@ class KontabState {
 		this.resultRecorded = true;
 		const won = this.humanWon;
 		if (won === null) return;
-		const timeMs = Date.now() - this.startedAt;
+		const timeMs = this.elapsedMs();
 		if (won) {
 			void statsStore.recordWin('kontab', 'medium', timeMs);
 		} else {

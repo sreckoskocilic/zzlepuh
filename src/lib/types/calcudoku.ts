@@ -17,4 +17,5 @@ export interface CalcudokuHint {
 	col: number;
 	value: number;
 	reason: string;
+	is_correction: boolean;
 }

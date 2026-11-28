@@ -1,13 +1,22 @@
+use std::sync::Arc;
+
 use crate::games::bimaru::{generator, hint, solver, types::*};
+use crate::pool::PuzzlePool;
 
 #[tauri::command]
 pub async fn generate_bimaru_puzzle(
+    pool: tauri::State<'_, Arc<PuzzlePool>>,
     difficulty: String,
     rows: Option<usize>,
     cols: Option<usize>,
 ) -> Result<BimaruPuzzle, String> {
     let rows = rows.unwrap_or(10).clamp(4, 20);
     let cols = cols.unwrap_or(10).clamp(4, 20);
+    if rows == cols {
+        if let Some(puzzle) = pool.take_bimaru(rows, &difficulty) {
+            return Ok(puzzle);
+        }
+    }
     let fleet = Fleet::for_size(rows, cols);
 
     tauri::async_runtime::spawn_blocking(move || {

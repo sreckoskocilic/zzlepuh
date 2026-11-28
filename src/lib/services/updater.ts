@@ -1,34 +1,62 @@
-import { check } from '@tauri-apps/plugin-updater';
+import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { info, error } from '@tauri-apps/plugin-log';
 
-/**
- * Silent auto-update: checks GitHub Releases, downloads + installs, then
- * relaunches into the new version. Fully silent in the UI — every stage and
- * any error go to the file log only (Windows: %APPDATA%\com.zzlepuh.desktop\logs\).
- * Safe no-op outside the Tauri runtime (web/dev/E2E).
- */
+export type UpdatePhase =
+	| { kind: 'checking' }
+	| { kind: 'downloading'; version: string; percent: number | null }
+	| { kind: 'idle' };
+
+const CHECK_TIMEOUT_MS = 5000;
+const DOWNLOAD_TIMEOUT_MS = 120_000;
+
 let running = false;
 
-export async function runSilentUpdate(): Promise<void> {
-	if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return;
-	if (!/Windows/i.test(navigator.userAgent)) return;
-	if (running) return; // re-entrancy guard: never run two update chains at once
+export function updatesSupported(): boolean {
+	return typeof window !== 'undefined'
+		&& '__TAURI_INTERNALS__' in window
+		&& /Windows/i.test(navigator.userAgent);
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+	return Promise.race([
+		p,
+		new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms))
+	]);
+}
+
+export async function runUpdate(onPhase: (phase: UpdatePhase) => void): Promise<void> {
+	if (!updatesSupported() || running) {
+		onPhase({ kind: 'idle' });
+		return;
+	}
 	running = true;
+	onPhase({ kind: 'checking' });
 
 	try {
 		await info('[updater] checking…');
-		const update = await check();
+		const update: Update | null = await withTimeout(check({ timeout: CHECK_TIMEOUT_MS }), CHECK_TIMEOUT_MS + 1000);
 		if (!update) {
 			await info('[updater] no update (already latest)');
+			onPhase({ kind: 'idle' });
 			return;
 		}
 		await info(`[updater] found ${update.currentVersion} → ${update.version}; downloading…`);
-		await update.downloadAndInstall();
+		let total = 0;
+		let received = 0;
+		onPhase({ kind: 'downloading', version: update.version, percent: null });
+		await update.downloadAndInstall((ev) => {
+			if (ev.event === 'Started') total = ev.data.contentLength ?? 0;
+			if (ev.event === 'Progress') received += ev.data.chunkLength;
+			const percent = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null;
+			onPhase({ kind: 'downloading', version: update.version, percent });
+		}, { timeout: DOWNLOAD_TIMEOUT_MS });
+		// The Windows installer exits the app itself; this only runs if it didn't.
 		await info(`[updater] installed ${update.version}; relaunching…`);
 		await relaunch();
 	} catch (err) {
-		await error(`[updater] FAILED: ${err instanceof Error ? err.message : String(err)}`);
+		await error(`[updater] FAILED: ${err instanceof Error ? err.message : String(err)}`).catch(() => {});
+		onPhase({ kind: 'idle' });
 	} finally {
 		running = false;
 	}

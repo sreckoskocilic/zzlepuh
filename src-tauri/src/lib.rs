@@ -1,9 +1,11 @@
 mod commands;
 mod games;
+mod pool;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(pool::PuzzlePool::start())
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_window_state::Builder::new().build())
         .setup(|app| {
@@ -49,6 +51,8 @@ pub fn run() {
             commands::kontab::kontab_apply_move,
             commands::kontab::kontab_ai_move,
             commands::kontab::kontab_next_deal,
+            commands::persistence::stored_data_present,
+            commands::pool::puzzle_pool_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

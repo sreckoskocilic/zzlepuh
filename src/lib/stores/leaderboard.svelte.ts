@@ -13,15 +13,24 @@ class LeaderboardStore {
 	}
 
 	async load(gameId: string, difficulty: Difficulty, gridSize: number): Promise<LeaderboardEntry[]> {
-		const k = this.key(gameId, difficulty, gridSize);
-		if (this.boards[k]) return this.boards[k];
+		return this.loadSaved(this.key(gameId, difficulty, gridSize)).catch(() => []);
+	}
+
+	private loadSaved(k: string): Promise<LeaderboardEntry[]> {
+		if (this.boards[k]) return Promise.resolve(this.boards[k]);
 		if (!this.pending.has(k)) {
-			this.pending.set(k, getData<LeaderboardEntry[]>(k).then(saved => {
-				const entries = (saved ?? []).filter(e => e.timeMs > 0);
-				this.boards[k] = entries;
-				this.pending.delete(k);
-				return entries;
-			}));
+			this.pending.set(k, getData<LeaderboardEntry[]>(k).then(
+				(saved) => {
+					const entries = (saved ?? []).filter(e => e.timeMs > 0);
+					this.boards[k] = entries;
+					this.pending.delete(k);
+					return entries;
+				},
+				(e) => {
+					this.pending.delete(k);
+					throw e;
+				}
+			));
 		}
 		return this.pending.get(k)!;
 	}
@@ -37,7 +46,12 @@ class LeaderboardStore {
 		const k = this.key(gameId, difficulty, gridSize);
 		const prev = this.writeQueue.get(k) ?? Promise.resolve();
 		const next = prev.then(async () => {
-			const entries = this.boards[k] ?? await this.load(gameId, difficulty, gridSize);
+			let entries: LeaderboardEntry[];
+			try {
+				entries = await this.loadSaved(k);
+			} catch {
+				return null;
+			}
 
 			const entry: LeaderboardEntry = {
 				timeMs,

@@ -11,6 +11,10 @@ use super::types::*;
 const MAX_GENERATION_ATTEMPTS: usize = 500;
 /// Per-uniqueness-check solver budget; keeps generation responsive.
 const SOLVE_TIMEOUT: Duration = Duration::from_millis(200);
+/// Stripping can stall well above the target; that many extra hints and we try a new layout.
+const HINT_SLACK: usize = 2;
+/// Unique layouts to try for a puzzle within the slack before settling for the closest one.
+const MAX_STRIP_TRIES: usize = 5;
 
 pub fn generate(
     rows: usize,
@@ -20,6 +24,8 @@ pub fn generate(
 ) -> Option<BimaruSolution> {
     let mut rng = rand::rng();
     let timeout = SOLVE_TIMEOUT;
+    let mut best: Option<(usize, BimaruSolution)> = None;
+    let mut strip_tries = 0;
 
     for _ in 0..MAX_GENERATION_ATTEMPTS {
         let Some(solution_grid) = place_all_ships(rows, cols, fleet, &mut rng) else {
@@ -51,6 +57,7 @@ pub fn generate(
         let hints =
             strip_hints(&initial_hints, &row_clues, &col_clues, fleet, rows, cols, target_hint_count, &mut rng, timeout);
 
+        let remaining = hints.iter().flatten().filter(|&&h| h != HintCell::Empty).count();
         let puzzle = BimaruPuzzle {
             rows,
             cols,
@@ -61,12 +68,19 @@ pub fn generate(
             difficulty: difficulty.to_string(),
         };
 
-        return Some(BimaruSolution {
-            puzzle,
-            solution: solution_grid,
-        });
+        let sol = BimaruSolution { puzzle, solution: solution_grid };
+        if remaining <= target_hint_count + HINT_SLACK {
+            return Some(sol);
+        }
+        if best.as_ref().is_none_or(|(n, _)| remaining < *n) {
+            best = Some((remaining, sol));
+        }
+        strip_tries += 1;
+        if strip_tries >= MAX_STRIP_TRIES {
+            break;
+        }
     }
-    None
+    best.map(|(_, sol)| sol)
 }
 
 fn hint_count_for(difficulty: &str, rows: usize, cols: usize, rng: &mut impl Rng) -> usize {

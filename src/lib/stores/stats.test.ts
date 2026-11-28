@@ -93,6 +93,21 @@ describe('statsStore', () => {
 		expect(statsStore.getStats(g).gamesPlayed).toBe(2);
 	});
 
+	it('a failed read never overwrites the saved stats', async () => {
+		const g = freshGame();
+		store.set(`stats:${g}`, { gamesPlayed: 7, gamesWon: 5 });
+		const persistence = await import('$lib/services/persistence');
+		vi.mocked(persistence.getData).mockRejectedValueOnce(new Error('locked'));
+		vi.mocked(persistence.setData).mockClear();
+
+		await statsStore.recordWin(g, 'easy', 1000);
+		expect(persistence.setData).not.toHaveBeenCalled();
+
+		await statsStore.recordWin(g, 'easy', 1000);
+		expect(statsStore.getStats(g).gamesPlayed).toBe(8);
+		expect(statsStore.getStats(g).gamesWon).toBe(6);
+	});
+
 	it('migrates a legacy save on load (mergeGameStats integration)', async () => {
 		const g = freshGame();
 		// Pre-seed a save missing the `hard` keys / totalTimeMs.

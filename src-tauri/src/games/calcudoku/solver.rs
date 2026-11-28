@@ -134,7 +134,8 @@ pub fn has_unique_solution_timed(puzzle: &CalcudokuPuzzle, timeout: Duration) ->
 
     let mut count = 0;
     count_backtrack(&domains, puzzle, &mut count, UNIQUENESS_LIMIT, deadline);
-    count == 1
+    // A search cut off by the deadline may have missed a second solution.
+    count == 1 && Instant::now() < deadline
 }
 
 /// Validate a completed player grid: every row and column is a permutation of

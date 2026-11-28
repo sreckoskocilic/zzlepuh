@@ -8,16 +8,36 @@ class StatsStore {
 	private writeQueue = new Map<string, Promise<void>>();
 
 	async load(gameId: string): Promise<GameStats> {
-		if (this.stats[gameId]) return this.stats[gameId];
+		return this.loadSaved(gameId).catch(() => emptyGameStats());
+	}
+
+	private loadSaved(gameId: string): Promise<GameStats> {
+		if (this.stats[gameId]) return Promise.resolve(this.stats[gameId]);
 		if (!this.pending.has(gameId)) {
-			this.pending.set(gameId, getData<GameStats>(`stats:${gameId}`).then(saved => {
-				const s = mergeGameStats(saved);
-				this.stats[gameId] = s;
-				this.pending.delete(gameId);
-				return s;
-			}));
+			this.pending.set(gameId, getData<GameStats>(`stats:${gameId}`).then(
+				(saved) => {
+					const s = mergeGameStats(saved);
+					this.stats[gameId] = s;
+					this.pending.delete(gameId);
+					return s;
+				},
+				(e) => {
+					this.pending.delete(gameId);
+					throw e;
+				}
+			));
 		}
 		return this.pending.get(gameId)!;
+	}
+
+	private async snapshotSaved(gameId: string): Promise<GameStats | null> {
+		try {
+			// $state.snapshot unwraps the reactive proxy to a plain object; a raw
+			// structuredClone of the proxy throws DataCloneError.
+			return $state.snapshot(await this.loadSaved(gameId)) as GameStats;
+		} catch {
+			return null;
+		}
 	}
 
 	private enqueue(gameId: string, fn: () => Promise<void>): Promise<void> {
@@ -29,9 +49,8 @@ class StatsStore {
 
 	async recordWin(gameId: string, difficulty: Difficulty, timeMs: number): Promise<void> {
 		return this.enqueue(gameId, async () => {
-			// $state.snapshot unwraps the reactive proxy to a plain object; a raw
-			// structuredClone of the proxy throws DataCloneError.
-			const s = $state.snapshot(await this.load(gameId)) as GameStats;
+			const s = await this.snapshotSaved(gameId);
+			if (!s) return;
 			s.gamesPlayed++;
 			s.gamesWon++;
 			s.currentStreak++;
@@ -58,7 +77,8 @@ class StatsStore {
 
 	async recordLoss(gameId: string): Promise<void> {
 		return this.enqueue(gameId, async () => {
-			const s = $state.snapshot(await this.load(gameId)) as GameStats;
+			const s = await this.snapshotSaved(gameId);
+			if (!s) return;
 			s.gamesPlayed++;
 			s.currentStreak = 0;
 			s.lastPlayedAt = new Date().toISOString();
