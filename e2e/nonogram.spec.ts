@@ -58,7 +58,7 @@ test.describe('Nonogram', () => {
 		expect(filledAfter + markedAfter).toBeGreaterThan(filledBefore + markedBefore);
 	});
 
-	test('hint corrects a wrong cell first', async () => {
+	test('hint points at a wrong cell without fixing it', async () => {
 		await nono.sizeSelect.selectOption('5');
 		await nono.startNewGame();
 
@@ -66,7 +66,8 @@ test.describe('Nonogram', () => {
 		await expect(nono.cell(0, 2)).toHaveClass(/filled/);
 		await nono.btnHint.click();
 
-		await expect(nono.cell(0, 2)).toHaveClass(/marked/);
+		await expect(nono.cell(0, 2)).toHaveClass(/error/);
+		await expect(nono.cell(0, 2)).toHaveClass(/filled/);
 		await expect(nono.cell(0, 0)).not.toHaveClass(/filled/);
 	});
 
@@ -115,7 +116,7 @@ test.describe('Nonogram', () => {
 		await nono.startNewGame();
 		await expect(nono.timer).toHaveText('00:02', { timeout: 4000 });
 		await nono.btnReset.click();
-		await expect(nono.timer).not.toHaveText(/^00:0[01]$/);
+		await expect(nono.timer).toHaveText('00:04', { timeout: 4000 });
 	});
 
 	test('hint and reset disabled before game, enabled after', async () => {

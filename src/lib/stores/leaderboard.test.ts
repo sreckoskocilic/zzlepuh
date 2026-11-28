@@ -23,6 +23,21 @@ const times = (g: string) =>
 	leaderboardStore.getEntries(g, D, SIZE).map((e) => e.timeMs);
 
 describe('leaderboardStore.addEntry', () => {
+	it('a failed read never overwrites the saved board', async () => {
+		const g = freshGame();
+		const key = `leaderboard:${g}:${D}:${SIZE}`;
+		store.set(key, [{ timeMs: 500, hintsUsed: 0, date: 'x' }]);
+		const persistence = await import('$lib/services/persistence');
+		vi.mocked(persistence.getData).mockRejectedValueOnce(new Error('locked'));
+		vi.mocked(persistence.setData).mockClear();
+
+		expect(await leaderboardStore.addEntry(g, D, SIZE, 1000, 0)).toBeNull();
+		expect(persistence.setData).not.toHaveBeenCalled();
+
+		expect(await leaderboardStore.addEntry(g, D, SIZE, 1000, 0)).toBe(1);
+		expect(times(g)).toEqual([500, 1000]);
+	});
+
 	it('inserts the first entry at rank 0', async () => {
 		const g = freshGame();
 		const idx = await leaderboardStore.addEntry(g, D, SIZE, 1000, 0);

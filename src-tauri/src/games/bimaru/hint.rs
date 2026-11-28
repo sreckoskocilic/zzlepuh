@@ -29,46 +29,34 @@ pub fn get_hint(
                     col: c,
                     value,
                     reason,
-                    is_correction: false,
+                    is_error: false,
                 });
             }
         }
     }
 
-    if let Some(solution) = solution {
-        let mut wrong_filled: Option<(usize, usize)> = None;
-        for r in 0..rows {
-            for c in 0..cols {
-                if player_grid[r][c] == solution[r][c] {
-                    continue;
-                }
-                if player_grid[r][c] == CellValue::Empty {
-                    return Some(BimaruHint {
-                        row: r,
-                        col: c,
-                        value: solution[r][c],
-                        reason: "No logical deduction available — revealing from solution"
-                            .to_string(),
-                        is_correction: false,
-                    });
-                }
-                if wrong_filled.is_none() {
-                    wrong_filled = Some((r, c));
-                }
-            }
-        }
-        if let Some((r, c)) = wrong_filled {
-            return Some(BimaruHint {
-                row: r,
-                col: c,
-                value: solution[r][c],
-                reason: "This cell is wrong — correcting it".to_string(),
-                is_correction: true,
-            });
-        }
+    let solution = solution?;
+    let cells = || (0..rows).flat_map(|r| (0..cols).map(move |c| (r, c)));
+    if let Some((r, c)) = cells()
+        .find(|&(r, c)| player_grid[r][c] != CellValue::Empty && player_grid[r][c] != solution[r][c])
+    {
+        return Some(BimaruHint {
+            row: r,
+            col: c,
+            value: solution[r][c],
+            reason: "This cell is wrong".to_string(),
+            is_error: true,
+        });
     }
-
-    None
+    cells()
+        .find(|&(r, c)| player_grid[r][c] == CellValue::Empty)
+        .map(|(r, c)| BimaruHint {
+            row: r,
+            col: c,
+            value: solution[r][c],
+            reason: "No logical deduction available — revealing from solution".to_string(),
+            is_error: false,
+        })
 }
 
 #[cfg(test)]
@@ -133,5 +121,24 @@ mod tests {
         let h = get_hint(&row_clues, &col_clues, &player, &hints, &fleet, 6, 6)
             .expect("Should produce a hint");
         assert_eq!(h.value, truth[h.row][h.col], "hint at ({},{}) contradicts the solution", h.row, h.col);
+        assert!(h.is_error);
+        assert_eq!((h.row, h.col), (4, 4));
+    }
+
+    #[test]
+    fn test_hint_points_at_wrong_cell_on_full_grid() {
+        let fleet = Fleet::standard();
+        let sol = generator::generate(10, 10, "easy", &fleet).unwrap();
+        let mut player = sol.solution.clone();
+        let (r, c) = (0..10)
+            .flat_map(|r| (0..10).map(move |c| (r, c)))
+            .find(|&(r, c)| sol.puzzle.hints[r][c] == HintCell::Empty && sol.solution[r][c] == CellValue::Water)
+            .unwrap();
+        player[r][c] = CellValue::Ship;
+
+        let h = get_hint(&sol.puzzle.row_clues, &sol.puzzle.col_clues, &player, &sol.puzzle.hints, &fleet, 10, 10)
+            .expect("a wrong cell must be reported");
+        assert!(h.is_error);
+        assert_eq!((h.row, h.col), (r, c));
     }
 }

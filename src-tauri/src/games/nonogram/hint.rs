@@ -27,8 +27,8 @@ pub fn get_hint(
             row: r,
             col: c,
             filled: solution[r][c],
-            reason: "This cell is wrong — correcting it".to_string(),
-            is_correction: true,
+            reason: "This cell is wrong".to_string(),
+            is_error: true,
         });
     }
 
@@ -43,7 +43,7 @@ pub fn get_hint(
             } else {
                 "This cell must be empty".to_string()
             },
-            is_correction: false,
+            is_error: false,
         })
 }
 
@@ -85,12 +85,12 @@ mod tests {
     }
 
     #[test]
-    fn test_hint_corrects_wrong_cell() {
+    fn test_hint_points_at_wrong_cell() {
         let sol = generator::generate(5, 5, "easy").unwrap();
         let mut player_grid = vec![vec![CellState::Empty; 5]; 5];
         player_grid[2][3] = if sol.solution[2][3] { CellState::Marked } else { CellState::Filled };
         let h = get_hint(&sol.puzzle.row_clues, &sol.puzzle.col_clues, &player_grid, 5, 5).unwrap();
-        assert!(h.is_correction);
+        assert!(h.is_error);
         assert_eq!((h.row, h.col), (2, 3));
         assert_eq!(h.filled, sol.solution[2][3]);
     }

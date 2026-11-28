@@ -108,7 +108,7 @@ test.describe('Calcudoku', () => {
 		await expect(calc.cell(0, 0)).toContainText('1');
 	});
 
-	test('hint corrects a wrong cell first', async () => {
+	test('hint points at a wrong cell without fixing it', async () => {
 		await calc.sizeSelect.selectOption('4');
 		await calc.startNewGame();
 
@@ -117,7 +117,8 @@ test.describe('Calcudoku', () => {
 		await expect(calc.cell(1, 1)).toContainText('3');
 		await calc.btnHint.click();
 
-		await expect(calc.cell(1, 1)).toContainText('4');
+		await expect(calc.cell(1, 1)).toHaveClass(/error/);
+		await expect(calc.cell(1, 1)).toContainText('3');
 		await expect(calc.cell(0, 0)).not.toContainText('1');
 	});
 
@@ -316,6 +317,58 @@ test.describe('Calcudoku Win Flow', () => {
 		// The stats bar must reflect the win.
 		await expect(calc.statsBar).toContainText('Won: 1', { timeout: 5000 });
 		await expect(calc.statsBar).toContainText('Games: 1');
+	});
+});
+
+test.describe('Calcudoku win bookkeeping', () => {
+	async function winGame(calc: CalcudokuPage) {
+		const solution = [
+			[1, 2, 3, 4],
+			[3, 4, 1, 2],
+			[2, 1, 4, 3],
+			[4, 3, 2, 1]
+		];
+		for (let r = 0; r < 4; r++) {
+			for (let c = 0; c < 4; c++) {
+				const cell = calc.cell(r, c);
+				if (((await cell.getAttribute('class')) ?? '').includes('locked')) continue;
+				await cell.click();
+				await calc.page.keyboard.press(String(solution[r][c]));
+			}
+		}
+		await expect(calc.winOverlay).toBeVisible({ timeout: 5000 });
+		await expect(calc.statsBar).toContainText('Won: 1', { timeout: 5000 });
+	}
+
+	test.beforeEach(async ({ page }) => {
+		await injectTauriMock(page);
+	});
+
+	test('undo after a win, then New Game, books no loss', async ({ page }) => {
+		const calc = new CalcudokuPage(page);
+		await calc.goto();
+		await calc.sizeSelect.selectOption('4');
+		await calc.startNewGame();
+		await winGame(calc);
+
+		await page.keyboard.press('Control+z');
+		await expect(calc.winOverlay).toHaveCount(0);
+		await calc.btnNewGame.click();
+		await expect(calc.statsBar).toContainText('Games: 1');
+		await expect(calc.statsBar).toContainText('Won: 1');
+	});
+
+	test('Play Again after a win counts the win once', async ({ page }) => {
+		const calc = new CalcudokuPage(page);
+		await calc.goto();
+		await calc.sizeSelect.selectOption('4');
+		await calc.startNewGame();
+		await winGame(calc);
+
+		await calc.btnPlayAgain.click();
+		await expect(calc.winOverlay).toHaveCount(0);
+		await expect(calc.statsBar).toContainText('Games: 1');
+		await expect(calc.statsBar).toContainText('Won: 1');
 	});
 });
 

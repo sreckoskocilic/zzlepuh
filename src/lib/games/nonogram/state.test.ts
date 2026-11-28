@@ -106,6 +106,37 @@ describe('nonogram requestHint guards', () => {
 	});
 });
 
+describe('nonogram hint on a wrong cell', () => {
+	async function hintError(r: number, c: number) {
+		const p = nonogramState.requestHint();
+		hintQueue[hintQueue.length - 1].resolve({ row: r, col: c, filled: false, is_error: true });
+		return p;
+	}
+
+	it('marks the cell without changing it, and repeating on the untouched cell is free', async () => {
+		await nonogramState.startNewGame('medium', 2, 2);
+		fillCell(0, 1);
+		expect(await hintError(0, 1)).toBe(true);
+		expect(nonogramState.grid[0][1]).toBe('filled');
+		expect(nonogramState.hasError(0, 1)).toBe(true);
+		expect(nonogramState.hintsUsed).toBe(1);
+
+		await hintError(0, 1);
+		expect(nonogramState.hintsUsed).toBe(1);
+
+		fillCell(0, 1);
+		fillCell(0, 1, 'mark');
+		fillCell(0, 1, 'mark');
+		fillCell(0, 1);
+		await hintError(0, 1);
+		expect(nonogramState.hintsUsed).toBe(1);
+
+		fillCell(1, 0, 'mark');
+		await hintError(1, 0);
+		expect(nonogramState.hintsUsed).toBe(2);
+	});
+});
+
 describe('nonogram checkWin guards', () => {
 	it('flips isComplete only when filled count matches the clue sum and validation passes', async () => {
 		await nonogramState.startNewGame('medium', 2, 2);

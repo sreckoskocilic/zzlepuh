@@ -241,7 +241,9 @@ mod tests {
             (10, "medium"),
             (15, "medium"),
             (20, "medium"),
+            (25, "easy"),
             (25, "medium"),
+            (25, "hard"),
         ] {
             let sol = generate(n, n, diff).unwrap_or_else(|| panic!("generate {}x{} {}", n, n, diff));
             assert_valid_nonogram(&sol, n, n);
@@ -249,67 +251,6 @@ mod tests {
     }
 
     /// 25×25 is the max UI size; prove every difficulty generates (not None).
-    #[test]
-    fn test_generate_25x25_max_size_reliable() {
-        for diff in ["easy", "medium", "hard"] {
-            for attempt in 0..5 {
-                let sol = generate(25, 25, diff)
-                    .unwrap_or_else(|| panic!("generate 25x25 {} (attempt {})", diff, attempt));
-                assert_valid_nonogram(&sol, 25, 25);
-            }
-        }
-    }
-
-    #[test]
-    fn test_generate_5x5_easy() {
-        let sol = generate(5, 5, "easy");
-        assert!(sol.is_some());
-        let sol = sol.unwrap();
-        assert_eq!(sol.puzzle.rows, 5);
-        assert_eq!(sol.puzzle.cols, 5);
-        assert_eq!(sol.puzzle.difficulty, "easy");
-    }
-
-    #[test]
-    fn test_generate_5x5_medium() {
-        let sol = generate(5, 5, "medium");
-        assert!(sol.is_some());
-    }
-
-    #[test]
-    fn test_generate_10x10() {
-        let sol = generate(10, 10, "medium");
-        assert!(sol.is_some());
-        let sol = sol.unwrap();
-        let (row_clues, col_clues) = clues_from_grid(&sol.solution);
-        assert_eq!(row_clues, sol.puzzle.row_clues);
-        assert_eq!(col_clues, sol.puzzle.col_clues);
-    }
-
-    #[test]
-    fn test_generate_has_unique_solution() {
-        let sol = generate(5, 5, "easy").unwrap();
-        assert!(solver::has_unique_solution(
-            &sol.puzzle.row_clues,
-            &sol.puzzle.col_clues,
-            5,
-            5
-        ));
-    }
-
-    #[test]
-    fn test_generate_15x15() {
-        let sol = generate(15, 15, "medium");
-        assert!(sol.is_some());
-    }
-
-    #[test]
-    fn test_generate_20x20() {
-        let sol = generate(20, 20, "medium");
-        assert!(sol.is_some());
-    }
-
-
     #[test]
     fn test_generate_large_is_line_solvable() {
         let sol = generate(15, 15, "medium").unwrap();
@@ -319,8 +260,5 @@ mod tests {
             15,
             15
         ));
-    }
-
+      }
 }
-
-

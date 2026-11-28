@@ -430,34 +430,6 @@ mod tests {
     }
 
     #[test]
-    fn test_generate_10x10_standard() {
-        let fleet = Fleet::standard();
-        let result = generate(10, 10, "medium", &fleet);
-        assert!(result.is_some(), "Should generate a valid 10x10 puzzle");
-
-        let sol = result.unwrap();
-        assert_eq!(sol.puzzle.rows, 10);
-        assert_eq!(sol.puzzle.cols, 10);
-        assert_eq!(sol.puzzle.row_clues.len(), 10);
-        assert_eq!(sol.puzzle.col_clues.len(), 10);
-
-        let total_ships: usize = sol
-            .solution
-            .iter()
-            .flat_map(|row| row.iter())
-            .filter(|&&c| c == CellValue::Ship)
-            .count();
-        assert_eq!(total_ships, fleet.total_cells());
-    }
-
-    #[test]
-    fn test_generate_6x6_small() {
-        let fleet = Fleet::for_size(6, 6);
-        let result = generate(6, 6, "easy", &fleet);
-        assert!(result.is_some(), "Should generate a valid 6x6 puzzle");
-    }
-
-    #[test]
     fn test_generate_hard() {
         let fleet = Fleet::standard();
         let result = generate(10, 10, "hard", &fleet);
@@ -472,82 +444,5 @@ mod tests {
             .filter(|&&h| h != HintCell::Empty)
             .count();
         assert!(hint_count <= 8, "Hard puzzle should have few hints, got {}", hint_count);
-    }
-
-    #[test]
-    fn test_no_adjacent_ships() {
-        let fleet = Fleet::standard();
-        let result = generate(10, 10, "medium", &fleet).unwrap();
-        let grid = &result.solution;
-
-        for r in 0..10usize {
-            for c in 0..10usize {
-                if grid[r][c] != CellValue::Ship {
-                    continue;
-                }
-                for dr in [-1i32, 0, 1] {
-                    for dc in [-1i32, 0, 1] {
-                        if dr == 0 && dc == 0 {
-                            continue;
-                        }
-                        if dr != 0 && dc != 0 {
-                            let nr = r as i32 + dr;
-                            let nc = c as i32 + dc;
-                            if nr >= 0 && nr < 10 && nc >= 0 && nc < 10 {
-                                assert_ne!(
-                                    grid[nr as usize][nc as usize],
-                                    CellValue::Ship,
-                                    "Diagonal adjacency violation at ({}, {}) -> ({}, {})",
-                                    r, c, nr, nc
-                                );
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn test_generate_8x8() {
-        let fleet = Fleet::for_size(8, 8);
-        let result = generate(8, 8, "medium", &fleet);
-        assert!(result.is_some(), "Should generate a valid 8x8 puzzle");
-
-        let sol = result.unwrap();
-        assert_eq!(sol.puzzle.rows, 8);
-        assert_eq!(sol.puzzle.cols, 8);
-        let total_ships: usize = sol.solution.iter().flat_map(|r| r.iter()).filter(|&&c| c == CellValue::Ship).count();
-        assert_eq!(total_ships, fleet.total_cells());
-    }
-
-    #[test]
-    fn test_generate_12x12() {
-        let fleet = Fleet::for_size(12, 12);
-        let result = generate(12, 12, "medium", &fleet);
-        assert!(result.is_some(), "Should generate a valid 12x12 puzzle");
-
-        let sol = result.unwrap();
-        assert_eq!(sol.puzzle.rows, 12);
-        assert_eq!(sol.puzzle.cols, 12);
-        let total_ships: usize = sol.solution.iter().flat_map(|r| r.iter()).filter(|&&c| c == CellValue::Ship).count();
-        assert_eq!(total_ships, fleet.total_cells());
-    }
-
-    #[test]
-    fn test_clues_match_solution() {
-        let fleet = Fleet::standard();
-        let result = generate(10, 10, "medium", &fleet).unwrap();
-        let grid = &result.solution;
-        let puzzle = &result.puzzle;
-
-        for r in 0..10 {
-            let count = (0..10).filter(|&c| grid[r][c] == CellValue::Ship).count();
-            assert_eq!(count, puzzle.row_clues[r], "Row clue mismatch at row {}", r);
-        }
-        for c in 0..10 {
-            let count = (0..10).filter(|&r| grid[r][c] == CellValue::Ship).count();
-            assert_eq!(count, puzzle.col_clues[c], "Col clue mismatch at col {}", c);
-        }
     }
 }

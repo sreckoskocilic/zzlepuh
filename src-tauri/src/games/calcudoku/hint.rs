@@ -19,8 +19,8 @@ pub fn get_hint(
             row: r,
             col: c,
             value: solution[r][c],
-            reason: format!("This cell is wrong — it should be {}", solution[r][c]),
-            is_correction: true,
+            reason: "This cell is wrong".to_string(),
+            is_error: true,
         });
     }
 
@@ -31,7 +31,7 @@ pub fn get_hint(
             col: c,
             value: solution[r][c],
             reason: format!("This cell should be {}", solution[r][c]),
-            is_correction: false,
+            is_error: false,
         })
 }
 
@@ -70,12 +70,12 @@ mod tests {
     }
 
     #[test]
-    fn test_hint_corrects_wrong_cell() {
+    fn test_hint_points_at_wrong_cell() {
         let sol = generator::generate(4, "easy").unwrap();
         let mut grid = vec![vec![0u8; 4]; 4];
         grid[1][2] = sol.solution[1][2] % 4 + 1;
         let h = get_hint(&sol.puzzle, &grid).unwrap();
-        assert!(h.is_correction);
+        assert!(h.is_error);
         assert_eq!((h.row, h.col), (1, 2));
         assert_eq!(h.value, sol.solution[1][2]);
     }

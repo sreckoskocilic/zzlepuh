@@ -175,13 +175,15 @@ export async function injectTauriMock(page: Page, opts: MockOptions & { easy?: b
 						if (!grid) return null;
 						for (let r = 0; r < grid.length; r++) {
 							for (let c = 0; c < grid[r].length; c++) {
+								if (grid[r][c] !== 'empty' && grid[r][c] !== solution[r][c]) {
+									return { row: r, col: c, value: solution[r][c], reason: 'test hint', is_error: true };
+								}
+							}
+						}
+						for (let r = 0; r < grid.length; r++) {
+							for (let c = 0; c < grid[r].length; c++) {
 								if (grid[r][c] === 'empty') {
-									return {
-										row: r,
-										col: c,
-										value: solution[r][c],
-										reason: 'test hint'
-									};
+									return { row: r, col: c, value: solution[r][c], reason: 'test hint', is_error: false };
 								}
 							}
 						}
@@ -257,14 +259,14 @@ export async function injectTauriMock(page: Page, opts: MockOptions & { easy?: b
 							for (let c = 0; c < grid[r].length; c++) {
 								const cell = grid[r][c];
 								if ((cell === 'filled' && !nSol[r][c]) || (cell === 'marked' && nSol[r][c])) {
-									return { row: r, col: c, filled: nSol[r][c], reason: 'test hint', is_correction: true };
+									return { row: r, col: c, filled: nSol[r][c], reason: 'test hint', is_error: true };
 								}
 							}
 						}
 						for (let r = 0; r < grid.length; r++) {
 							for (let c = 0; c < grid[r].length; c++) {
 								if (grid[r][c] === 'empty') {
-									return { row: r, col: c, filled: nSol[r][c], reason: 'test hint', is_correction: false };
+									return { row: r, col: c, filled: nSol[r][c], reason: 'test hint', is_error: false };
 								}
 							}
 						}
@@ -338,14 +340,14 @@ export async function injectTauriMock(page: Page, opts: MockOptions & { easy?: b
 						for (let r = 0; r < cSol.length; r++) {
 							for (let c = 0; c < cSol[r].length; c++) {
 								if (grid[r][c] !== 0 && grid[r][c] !== cSol[r][c]) {
-									return { row: r, col: c, value: cSol[r][c], reason: 'test hint', is_correction: true };
+									return { row: r, col: c, value: cSol[r][c], reason: 'test hint', is_error: true };
 								}
 							}
 						}
 						for (let r = 0; r < cSol.length; r++) {
 							for (let c = 0; c < cSol[r].length; c++) {
 								if (grid[r][c] === 0) {
-									return { row: r, col: c, value: cSol[r][c], reason: 'test hint', is_correction: false };
+									return { row: r, col: c, value: cSol[r][c], reason: 'test hint', is_error: false };
 								}
 							}
 						}

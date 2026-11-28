@@ -22,5 +22,5 @@ export interface NonogramHint {
 	col: number;
 	filled: boolean;
 	reason: string;
-	is_correction: boolean;
+	is_error: boolean;
 }

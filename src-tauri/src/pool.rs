@@ -157,6 +157,37 @@ mod tests {
         assert!(PuzzlePool::next_to_fill(&slots).is_none());
     }
 
+    fn small_nonogram() -> Pooled {
+        Pooled::Nonogram(nonogram::generator::generate(5, 5, "easy").unwrap().puzzle)
+    }
+
+    #[test]
+    fn take_returns_oldest_and_frees_a_slot_for_refill() {
+        let pool = PuzzlePool::default();
+        let key = PuzzlePool::find("nonogram", 25, "hard").unwrap();
+        let (first, second) = (small_nonogram(), small_nonogram());
+        let first_clues = match &first { Pooled::Nonogram(p) => p.row_clues.clone(), _ => unreachable!() };
+        {
+            let mut slots = pool.slots.lock().unwrap();
+            for k in POOLED {
+                slots.entry(k).or_default().extend([small_nonogram(), small_nonogram()]);
+            }
+            *slots.get_mut(&key).unwrap() = VecDeque::from([first, second]);
+            assert!(PuzzlePool::next_to_fill(&slots).is_none());
+        }
+
+        assert!(pool.take_bimaru(25, "hard").is_none(), "a nonogram key must not serve bimaru");
+        assert!(pool.take_nonogram(20, "hard").is_none(), "an unpooled size takes nothing");
+        assert_eq!(pool.take_nonogram(25, "hard").unwrap().row_clues, first_clues);
+
+        let slots = pool.slots.lock().unwrap();
+        assert_eq!(PuzzlePool::next_to_fill(&slots), Some(key));
+        drop(slots);
+        assert!(pool.status().iter().all(|s| s.ready));
+        pool.take_nonogram(25, "hard");
+        assert!(!pool.status().iter().find(|s| s.key == key).unwrap().ready);
+    }
+
     #[test]
     fn only_slow_combinations_are_pooled() {
         assert!(PuzzlePool::find("bimaru", 12, "hard").is_some());

@@ -625,6 +625,19 @@ mod tests {
     }
 
     #[test]
+    fn test_count_solutions_sees_both_of_two_solutions() {
+        // Two single-cell ships in opposite corners: either diagonal fits the clues.
+        let fleet = Fleet { ships: vec![ShipSpec { length: 1, count: 2 }] };
+        let hints = vec![vec![HintCell::Empty; 3]; 3];
+        let count = count_solutions(&[1, 0, 1], &[1, 0, 1], &hints, &fleet, 3, 3, 5);
+        assert_eq!(count, 2);
+
+        let mut pinned = hints.clone();
+        pinned[0][0] = HintCell::Ship;
+        assert_eq!(count_solutions(&[1, 0, 1], &[1, 0, 1], &pinned, &fleet, 3, 3, 5), 1);
+    }
+
+    #[test]
     fn test_solver_finds_solution() {
         let fleet = Fleet::standard();
         let sol = generator::generate(10, 10, "easy", &fleet).unwrap();

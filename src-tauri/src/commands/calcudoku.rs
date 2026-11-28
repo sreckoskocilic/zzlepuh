@@ -169,6 +169,19 @@ mod tests {
     }
 
     #[test]
+    fn test_validate_rejects_latin_square_that_breaks_a_cage() {
+        let (solution, puzzle) = make_test_puzzle();
+        // Swapping two columns keeps every row and column a permutation; the puzzle's
+        // unique solution means some cage must now fail.
+        let swapped: Vec<Vec<u8>> = solution.iter().map(|row| {
+            let mut r = row.clone();
+            r.swap(0, 1);
+            r
+        }).collect();
+        assert!(!validate_calcudoku_solution(swapped, puzzle));
+    }
+
+    #[test]
     fn test_validate_empty() {
         let (_, puzzle) = make_test_puzzle();
         let grid = vec![vec![0u8; 4]; 4];

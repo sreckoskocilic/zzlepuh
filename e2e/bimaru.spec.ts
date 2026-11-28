@@ -79,6 +79,17 @@ test.describe('Bimaru', () => {
 		expect(waterAfter + shipsAfter).toBeGreaterThan(waterBefore + shipsBefore);
 	});
 
+	test('hint points at a wrong cell without fixing it', async () => {
+		await bimaru.startNewGame();
+		const cell = bimaru.editableCells.first();
+		await cell.click();
+		await expect(cell).toHaveClass(/ship/);
+		await bimaru.btnHint.click();
+
+		await expect(cell).toHaveClass(/error/);
+		await expect(cell).toHaveClass(/ship/);
+	});
+
 	test('reset clears player moves', async () => {
 		await bimaru.startNewGame();
 

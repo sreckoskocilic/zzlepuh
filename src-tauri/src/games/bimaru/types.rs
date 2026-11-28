@@ -102,7 +102,7 @@ pub struct BimaruHint {
     pub col: usize,
     pub value: CellValue,
     pub reason: String,
-    pub is_correction: bool,
+    pub is_error: bool,
 }
 
 #[derive(Clone, Debug)]

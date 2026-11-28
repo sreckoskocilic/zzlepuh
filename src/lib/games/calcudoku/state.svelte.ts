@@ -48,6 +48,7 @@ class CalcudokuState {
 	private isValidating = false;
 	private isHinting = false;
 	private checkSeq = 0;
+	private lastErrorHint: string | null = null;
 	private errorTimeout: ReturnType<typeof setTimeout> | null = null;
 	private undoStack = new UndoStack<Move>();
 
@@ -195,13 +196,25 @@ class CalcudokuState {
 		if (!this.puzzle || this.isHinting) return false;
 		this.isHinting = true;
 		const capturedGameId = this.gameId;
+		const sent = $state.snapshot(this.grid);
 
 		try {
 			const hint = await getCalcudokuHint(this.grid, this.puzzle);
 			if (!hint || this.gameId !== capturedGameId) return false;
+			if (hint.is_error) {
+				// Point at the mistake without fixing it, unless the player already changed that cell.
+				if (this.grid[hint.row][hint.col] !== sent[hint.row][hint.col]) return false;
+				++this.checkSeq;
+				this.flashErrors([[hint.row, hint.col]]);
+				// Pointing again at the same untouched mistake is free.
+				const key = `${this.gameId}:${hint.row},${hint.col}:${sent[hint.row][hint.col]}`;
+				if (key !== this.lastErrorHint) this.hintsUsed++;
+				this.lastErrorHint = key;
+				return true;
+			}
 			const prev = this.grid[hint.row][hint.col];
 			// Computed against the grid at call time; don't clobber a move made since.
-			if (hint.is_correction ? prev === hint.value : prev !== 0) return false;
+			if (prev !== 0) return false;
 
 			const prevNotes = [...this.notes[hint.row][hint.col]];
 			this.undoStack.push({
@@ -240,14 +253,18 @@ class CalcudokuState {
 			// Bail if a newer check started (out-of-order resolution would otherwise
 			// overwrite fresher errors with this stale result).
 			if (this.gameId !== capturedGameId || seq !== this.checkSeq) return;
-			if (this.errorTimeout) clearTimeout(this.errorTimeout);
-			this.errorCells = new Set(errors.map(([r, c]) => `${r},${c}`));
-			this.errorTimeout = setTimeout(() => {
-				this.errorCells = new Set();
-			}, 2500);
+			this.flashErrors(errors);
 		} catch {
 			/* check failed */
 		}
+	}
+
+	private flashErrors(cells: [number, number][]): void {
+		if (this.errorTimeout) clearTimeout(this.errorTimeout);
+		this.errorCells = new Set(cells.map(([r, c]) => `${r},${c}`));
+		this.errorTimeout = setTimeout(() => {
+			this.errorCells = new Set();
+		}, 2500);
 	}
 
 	hasError(row: number, col: number): boolean {
