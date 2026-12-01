@@ -20,7 +20,8 @@
 		{ id: 'bimaru', name: 'Bimaru', route: '/bimaru' },
 		{ id: 'nonogram', name: 'Nonogram', route: '/nonogram' },
 		{ id: 'calcudoku', name: 'Calcudoku', route: '/calcudoku' },
-		{ id: 'kontab', name: 'Kon-Tab', route: '/kontab' }
+		{ id: 'kontab', name: 'Kon-Tab', route: '/kontab' },
+		{ id: 'yamb', name: 'Yamb', route: '/yamb' }
 	];
 </script>
 
@@ -79,6 +80,13 @@
 						<rect x="7" y="3.5" width="9" height="12" rx="1.3" stroke="currentColor" stroke-width="1.5"/>
 						<path d="M11.5 7l1.4 2.4h-2.8z" fill="currentColor"/>
 						<circle cx="11.5" cy="11.6" r="1.4" fill="currentColor"/>
+					</svg>
+				{:else if game.id === 'yamb'}
+					<svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+						<rect x="2.5" y="2.5" width="15" height="15" rx="3" stroke="currentColor" stroke-width="1.5"/>
+						<circle cx="6.5" cy="6.5" r="1.4" fill="currentColor"/>
+						<circle cx="10" cy="10" r="1.4" fill="currentColor"/>
+						<circle cx="13.5" cy="13.5" r="1.4" fill="currentColor"/>
 					</svg>
 				{/if}
 				<span class="nav-label">{game.name}</span>

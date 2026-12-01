@@ -25,6 +25,12 @@
 			name: 'Kon-Tab',
 			description: 'Kontra-Tablić — capture the fewest points against strong AI opponents',
 			route: '/kontab'
+		},
+		{
+			id: 'yamb',
+			name: 'Yamb',
+			description: 'Four-column Yamb with colored dice, with advice on the best write or hold after every throw',
+			route: '/yamb'
 		}
 	];
 </script>
@@ -71,6 +77,13 @@
 							<rect x="11" y="6" width="14" height="19" rx="2" stroke="var(--color-accent)" stroke-width="2" fill="var(--color-surface)"/>
 							<path d="M18 11.5l2.2 3.8h-4.4z" fill="var(--color-accent)"/>
 							<circle cx="18" cy="19" r="2.2" fill="var(--color-accent)"/>
+						</svg>
+					{:else if game.id === 'yamb'}
+						<svg width="32" height="32" viewBox="0 0 32 32">
+							<rect x="4" y="4" width="24" height="24" rx="5" stroke="var(--color-accent)" stroke-width="2" fill="none"/>
+							<circle cx="10" cy="10" r="2.2" fill="var(--color-accent)"/>
+							<circle cx="16" cy="16" r="2.2" fill="var(--color-accent)"/>
+							<circle cx="22" cy="22" r="2.2" fill="var(--color-accent)"/>
 						</svg>
 					{/if}
 				</div>

@@ -50,6 +50,8 @@ pub fn run() {
             commands::kontab::kontab_next_deal,
             commands::persistence::stored_data_present,
             commands::pool::puzzle_pool_status,
+            commands::yamb::yamb_advice,
+            commands::yamb::yamb_summary,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

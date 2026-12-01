@@ -470,6 +470,29 @@ export async function injectTauriMock(page: Page, opts: MockOptions & { easy?: b
 					if (cmd === 'plugin:store|entries') return [];
 					if (cmd === 'plugin:resources|close') return null;
 					if (cmd === 'stored_data_present') return false;
+					if (cmd === 'yamb_summary') {
+						const sheet: (number | null)[][] = args?.sheet ?? [];
+						const columns = sheet.map((c) => {
+							const total = c.reduce((s: number, x) => s + (x ?? 0), 0);
+							return { upper: 0, bonus: 0, max_min: 0, lower: total, total };
+						});
+						const total = columns.reduce((s, c) => s + c.total, 0);
+						return { columns, total, expected_total: 1500 };
+					}
+
+					if (cmd === 'yamb_advice') {
+						const sheet: (number | null)[][] = args?.sheet ?? [];
+						const writes: any[] = [];
+						sheet.forEach((c, col) =>
+							c.forEach((x, row) => {
+								if (x === null) writes.push({ col, row, score: col * 10 + row });
+							})
+						);
+						writes.forEach((w, i) => (w.expected_total = 1500 - i));
+						const holds = args?.roll < 3 ? [{ keep: [args.white[0]], expected_total: 1499.5 }] : [];
+						return { expected_total: 1500, writes, holds };
+					}
+
 					if (cmd === 'puzzle_pool_status') return (window as any).__POOL_STATUS__ ?? [];
 
 					return null;
