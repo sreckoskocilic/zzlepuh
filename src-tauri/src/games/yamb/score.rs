@@ -62,7 +62,7 @@ pub fn score5(row: usize, c: &Counts) -> i32 {
 }
 
 pub fn cell_score(row: usize, colored: u8, whites: &Counts) -> i32 {
-    let mut best: Option<i32> = None;
+    let mut best = Some(score5(row, whites));
     for drop in 0..6 {
         if whites[drop] == 0 {
             continue;
@@ -119,7 +119,16 @@ mod tests {
     }
 
     #[test]
-    fn cell_uses_colored_die_and_best_four_whites() {
+    fn five_whites_count_without_the_colored_die() {
+        let ones = from_faces(&[1, 1, 1, 1, 1]);
+        assert_eq!(cell_score(ONES, 5, &ones), 5);
+        assert_eq!(cell_score(YAMB, 5, &ones), 55);
+        assert_eq!(cell_score(MIN, 6, &ones), 5);
+        assert_eq!(cell_score(MAX, 1, &from_faces(&[6, 6, 6, 6, 5])), 29);
+    }
+
+    #[test]
+    fn cell_uses_best_five_of_six() {
         let whites = from_faces(&[6, 6, 6, 6, 1]);
         assert_eq!(cell_score(YAMB, 6, &whites), 80);
         assert_eq!(cell_score(YAMB, 5, &whites), 0);
