@@ -64,8 +64,17 @@ test('sheet survives a reload', async ({ page }) => {
 	await expect(yamb.cell(3, 11)).toHaveText('41');
 });
 
+test('a game in progress needs a second click to discard', async ({ page }) => {
+	await yamb.throwDice();
+	await yamb.cell(0, 0).click();
+	await page.getByTestId('yamb-new').click();
+	await expect(yamb.cell(0, 0)).toHaveText('0');
+	await expect(page.getByTestId('yamb-new')).toHaveText('Click again to discard');
+	await page.getByTestId('yamb-new').click();
+	await expect(yamb.cell(0, 0)).toHaveText('');
+});
+
 test('a one-column game rolls one colored die and shows one column', async ({ page }) => {
-	page.on('dialog', (d) => d.accept());
 	await page.getByTestId('yamb-columns').selectOption('1');
 	await page.getByTestId('yamb-new').click();
 	await yamb.throwDice();

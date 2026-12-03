@@ -7,6 +7,21 @@
 	import AdvicePanel from '$lib/games/yamb/AdvicePanel.svelte';
 
 	let newColumns = $state(4);
+	let confirming = $state(false);
+	let confirmTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function startNew() {
+		const inProgress = yambState.history.length > 0 && !yambState.finished;
+		if (inProgress && !confirming) {
+			confirming = true;
+			clearTimeout(confirmTimer);
+			confirmTimer = setTimeout(() => (confirming = false), 3000);
+			return;
+		}
+		confirming = false;
+		clearTimeout(confirmTimer);
+		yambState.newGame(newColumns);
+	}
 
 	onMount(() => {
 		yambState.load();
@@ -100,9 +115,10 @@
 			<button
 				type="button"
 				data-testid="yamb-new"
-				onclick={() => confirm('Start a new game?') && yambState.newGame(newColumns)}
+				class:warn={confirming}
+				onclick={startNew}
 			>
-				New game
+				{confirming ? 'Click again to discard' : 'New game'}
 			</button>
 		</div>
 	</div>
@@ -194,6 +210,11 @@
 		font-family: inherit;
 		font-weight: 600;
 		cursor: pointer;
+	}
+
+	.actions button.warn {
+		border-color: var(--color-error);
+		color: var(--color-error);
 	}
 
 	.actions button:disabled {
