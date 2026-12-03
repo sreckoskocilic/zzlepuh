@@ -18,9 +18,17 @@ export interface WriteOption {
 	expected_total: number;
 }
 
+export interface Landing {
+	col: number;
+	row: number;
+	chance: number;
+	avg_score: number;
+}
+
 export interface HoldOption {
 	keep: number[];
 	expected_total: number;
+	outcomes: Landing[];
 }
 
 export interface Advice {

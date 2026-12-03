@@ -4,7 +4,7 @@ use super::dice::{size, sub_multisets, tables, to_faces, Counts};
 use super::endgame::{open_cells, Endgame};
 use super::model::{learned, Values};
 use super::score::{cell_score, column_total, COLS, ROWS, STRAIGHT, UPPER_BONUS, UPPER_BONUS_AT};
-use super::types::{Advice, ColumnSummary, HoldOption, Sheet, SheetSummary, WriteOption};
+use super::types::{Advice, ColumnSummary, HoldOption, Landing, Sheet, SheetSummary, WriteOption};
 
 pub const START_ROLLS_LEFT: u8 = 2;
 const SHOWN_HOLDS: usize = 3;
@@ -15,6 +15,13 @@ pub struct TurnPlan {
 }
 
 impl TurnPlan {
+    fn best_hold_index(&self, five: usize, left: u8) -> Option<(usize, f64)> {
+        tables().five_holds[five]
+            .iter()
+            .map(|&h| (h, self.hold_ev[left as usize][h]))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
     pub fn hold_ev(&self, h: &Counts, left: u8) -> f64 {
         self.hold_ev[left as usize][tables().hold(h)]
     }
@@ -110,7 +117,64 @@ impl Evaluator for Endgame {
 }
 
 pub fn advise(sheet: &Sheet, whites: &Counts, colored: &[u8; COLS], roll: u8) -> Advice {
-    advise_with(learned(), sheet, whites, colored, roll, true)
+    advise_with(learned(), sheet, whites, colored, roll, true, true)
+}
+
+const SHOWN_OUTCOMES: usize = 3;
+
+type Spread = Vec<((usize, i32), f64)>;
+
+struct Landings<'a> {
+    plan: &'a TurnPlan,
+    term: &'a [f64],
+    choice: &'a [(usize, i32)],
+    memo: HashMap<(usize, u8), Spread>,
+}
+
+impl Landings<'_> {
+    fn from_five(&mut self, five: usize, left: u8) -> Spread {
+        if let Some(d) = self.memo.get(&(five, left)) {
+            return d.clone();
+        }
+        let best = if left > 0 { self.plan.best_hold_index(five, left) } else { None };
+        let d = match best {
+            Some((h, ev)) if ev > self.term[five] => self.from_hold(h, left),
+            _ => vec![(self.choice[five], 1.0)],
+        };
+        self.memo.insert((five, left), d.clone());
+        d
+    }
+
+    fn from_hold(&mut self, hold: usize, left: u8) -> Spread {
+        let mut acc: HashMap<(usize, i32), f64> = HashMap::new();
+        for &(f, p) in &tables().hold_outcomes[hold] {
+            for (k, q) in self.from_five(f, left - 1) {
+                *acc.entry(k).or_default() += p * q;
+            }
+        }
+        acc.into_iter().collect()
+    }
+
+    fn summarize(&mut self, hold: usize, left: u8, open: &[(usize, usize)]) -> Vec<Landing> {
+        let mut by_cell: HashMap<usize, (f64, f64)> = HashMap::new();
+        for ((cell, score), p) in self.from_hold(hold, left) {
+            let e = by_cell.entry(cell).or_default();
+            e.0 += p;
+            e.1 += p * score as f64;
+        }
+        let mut out: Vec<Landing> = by_cell
+            .into_iter()
+            .map(|(cell, (chance, sum))| Landing {
+                col: open[cell].0,
+                row: open[cell].1,
+                chance,
+                avg_score: sum / chance,
+            })
+            .collect();
+        out.sort_by(|a, b| b.chance.total_cmp(&a.chance));
+        out.truncate(SHOWN_OUTCOMES);
+        out
+    }
 }
 
 pub fn advise_with(
@@ -120,6 +184,7 @@ pub fn advise_with(
     colored: &[u8; COLS],
     roll: u8,
     exact_endgame: bool,
+    with_outcomes: bool,
 ) -> Advice {
     let open = open_cells(sheet);
     if open.is_empty() {
@@ -141,21 +206,36 @@ pub fn advise_with(
     let left = 3u8.saturating_sub(roll.clamp(1, 3));
     let mut holds = Vec::new();
     if left > 0 {
-        let mut term = vec![f64::NEG_INFINITY; tables().fives.len()];
+        let n = tables().fives.len();
+        let mut term = vec![f64::NEG_INFINITY; n];
+        let mut choice = vec![(0usize, 0i32); n];
         for (i, w) in tables().fives.iter().enumerate() {
-            term[i] = open
-                .iter()
-                .map(|&(c, r)| eval.after_write(sheet, c, r, cell_score(r, colored[c], w)))
-                .fold(f64::NEG_INFINITY, f64::max);
+            for (j, &(c, r)) in open.iter().enumerate() {
+                let s = cell_score(r, colored[c], w);
+                let v = eval.after_write(sheet, c, r, s);
+                if v > term[i] {
+                    term[i] = v;
+                    choice[i] = (j, s);
+                }
+            }
         }
         let plan = solve_turn(&term, left);
-        holds = sub_multisets(whites)
+        let mut ranked: Vec<(Counts, f64)> = sub_multisets(whites)
             .into_iter()
             .filter(|h| size(h) < 5)
-            .map(|h| HoldOption { keep: to_faces(&h), expected_total: plan.hold_ev(&h, left) })
+            .map(|h| (h, plan.hold_ev(&h, left)))
             .collect();
-        holds.sort_by(|a, b| b.expected_total.total_cmp(&a.expected_total));
-        holds.truncate(SHOWN_HOLDS);
+        ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
+        ranked.truncate(SHOWN_HOLDS);
+        let mut landings = Landings { plan: &plan, term: &term, choice: &choice, memo: HashMap::new() };
+        holds = ranked
+            .into_iter()
+            .map(|(h, ev)| HoldOption {
+                keep: to_faces(&h),
+                expected_total: ev,
+                outcomes: if with_outcomes { landings.summarize(tables().hold(&h), left, &open) } else { vec![] },
+            })
+            .collect();
     }
 
     let mut writes: Vec<WriteOption> = open
@@ -185,6 +265,16 @@ mod tests {
 
     fn play_game(seed: u64) -> i32 {
         play_with(learned(), seed, &mut |_, _| {})
+    }
+
+    #[test]
+    fn hold_outcomes_are_probabilities_of_where_the_turn_lands() {
+        let a = advise(&empty_sheet(), &from_faces(&[6, 6, 6, 1, 2]), &[6, 6, 6, 6], 1);
+        let h = &a.holds[0];
+        assert!(!h.outcomes.is_empty());
+        let total: f64 = h.outcomes.iter().map(|o| o.chance).sum();
+        assert!(total > 0.3 && total <= 1.0 + 1e-9);
+        assert!(h.outcomes.windows(2).all(|w| w[0].chance >= w[1].chance));
     }
 
     #[test]

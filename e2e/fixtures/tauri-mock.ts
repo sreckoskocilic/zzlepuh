@@ -489,7 +489,16 @@ export async function injectTauriMock(page: Page, opts: MockOptions & { easy?: b
 							})
 						);
 						writes.forEach((w, i) => (w.expected_total = 1500 - i));
-						const holds = args?.roll < 3 ? [{ keep: [args.white[0]], expected_total: 1499.5 }] : [];
+						const holds =
+							args?.roll < 3
+								? [
+										{
+											keep: [args.white[0]],
+											expected_total: 1499.5,
+											outcomes: [{ col: 0, row: 10, chance: 0.22, avg_score: 56 }]
+										}
+									]
+								: [];
 						return { expected_total: 1500, writes, holds };
 					}
 

@@ -17,6 +17,7 @@ test('throwing rolls all dice and shows advice', async ({ page }) => {
 	await expect(page.locator('[data-testid^="yamb-colored-"]')).toHaveCount(4);
 	await expect(yamb.white(0)).toHaveAttribute('data-value', /^[1-6]$/);
 	await expect(yamb.best).toHaveText('Write 0 in 1 · Green');
+	await expect(page.getByTestId('yamb-advice')).toContainText('likely ends in Poker·Green 22% (≈56)');
 });
 
 test('held dice keep their value and the third throw is the last', async ({ page }) => {

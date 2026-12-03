@@ -19,7 +19,7 @@ pub fn play_with(values: &Values, seed: u64, on_write: &mut dyn FnMut(&Sheet, (u
         let colored = [c[0], c[1], c[2], c[3]];
         let mut whites = from_faces(&roll(&mut rng, 5));
         for r in 1..=3 {
-            let a = advise_with(values, &sheet, &whites, &colored, r, false);
+            let a = advise_with(values, &sheet, &whites, &colored, r, false, false);
             let best = &a.writes[0];
             match a.holds.first() {
                 Some(h) if h.expected_total > best.expected_total => {
@@ -97,7 +97,10 @@ fn fit(counts: &Counts) -> Values {
 }
 
 fn parallel_batch(values: &Values, games: u64, seed_base: u64) -> (Counts, Vec<i32>) {
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()) as u64;
+    let threads: u64 = std::env::var("YAMB_THREADS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get() as u64));
     let per = games.div_ceil(threads);
     let parts: Vec<(Counts, Vec<i32>)> = std::thread::scope(|scope| {
         let handles: Vec<_> = (0..threads)
@@ -132,7 +135,11 @@ fn mean(xs: &[i32]) -> f64 {
 fn learn_values() {
     let games: u64 = std::env::var("YAMB_GAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(4000);
     let iters: u64 = std::env::var("YAMB_ITERS").ok().and_then(|v| v.parse().ok()).unwrap_or(4);
-    let mut values = Values::par_only();
+    let mut values = if std::env::var("YAMB_WARM").is_ok() {
+        Values::from_stored(&super::model::learned().to_stored())
+    } else {
+        Values::par_only()
+    };
     let mut best: Option<(f64, Values)> = None;
     for i in 0..iters {
         let (counts, scores) = parallel_batch(&values, games, 1_000_000 * (i + 1));
@@ -201,7 +208,7 @@ fn yamb_frequency() {
                                 if (0..COLS).any(|col| cell_score(YAMB, colored[col], &whites) > 0) {
                                     seen += 1;
                                 }
-                                let a = advise_with(learned(), &sheet, &whites, &colored, r, false);
+                                let a = advise_with(learned(), &sheet, &whites, &colored, r, false, false);
                                 let best = &a.writes[0];
                                 match a.holds.first() {
                                     Some(h) if h.expected_total > best.expected_total => {
@@ -236,4 +243,154 @@ fn yamb_frequency() {
     println!("throws showing a yamb, games with 0..15+: {seen_hist:?}");
     println!("P(more than 4 yamb throws) {:.1}%", more_than_4 * 100.0);
     println!("yamb cells filled >0, games with 0..4: {filled_hist:?}");
+}
+
+#[derive(Clone)]
+enum Choice {
+    Write(usize, usize, i32),
+    Hold(Vec<u8>),
+}
+
+fn finish(
+    values: &Values,
+    mut sheet: Sheet,
+    rng: &mut StdRng,
+    mut pending: Option<(super::dice::Counts, [u8; COLS], u8)>,
+) -> i32 {
+    while sheet.iter().flatten().any(Option::is_none) {
+        let (mut whites, colored, start) = pending.take().unwrap_or_else(|| {
+            let c = roll(rng, 4);
+            ([0; 6], [c[0], c[1], c[2], c[3]], 0)
+        });
+        if start == 0 {
+            whites = from_faces(&roll(rng, 5));
+        }
+        for r in start.max(1)..=3 {
+            let a = advise_with(values, &sheet, &whites, &colored, r, false, false);
+            let best = &a.writes[0];
+            match a.holds.first() {
+                Some(h) if h.expected_total > best.expected_total => {
+                    whites = add(&from_faces(&h.keep), &from_faces(&roll(rng, 5 - h.keep.len())));
+                }
+                _ => {
+                    sheet[best.col][best.row] = Some(best.score);
+                    break;
+                }
+            }
+        }
+    }
+    sheet.iter().map(column_total).sum()
+}
+
+#[test]
+#[ignore]
+fn check_advice() {
+    use super::model::learned;
+    let names = ["1", "2", "3", "4", "5", "6", "Max", "Min", "Straight", "Full", "Poker", "Yamb"];
+    let cols = ["G", "R", "Y", "B"];
+    let positions: u64 = std::env::var("YAMB_POSITIONS").ok().and_then(|v| v.parse().ok()).unwrap_or(50);
+    let rollouts: u64 = std::env::var("YAMB_ROLLOUTS").ok().and_then(|v| v.parse().ok()).unwrap_or(100);
+    let threads: u64 = 4;
+    let values = learned();
+
+    let mut spots = Vec::new();
+    for g in 0..positions {
+        let mut rng = StdRng::seed_from_u64(900_000 + g);
+        let stop_turn = rng.random_range(0..TURNS);
+        let stop_roll: u8 = rng.random_range(1..=3);
+        let mut sheet = empty_sheet();
+        'game: for t in 0..TURNS {
+            let c = roll(&mut rng, 4);
+            let colored = [c[0], c[1], c[2], c[3]];
+            let mut whites = from_faces(&roll(&mut rng, 5));
+            for r in 1..=3u8 {
+                let a = advise_with(values, &sheet, &whites, &colored, r, false, false);
+                if t == stop_turn && (r == stop_roll || r == 3) {
+                    spots.push((sheet, whites, colored, r, a));
+                    break 'game;
+                }
+                let best = &a.writes[0];
+                match a.holds.first() {
+                    Some(h) if h.expected_total > best.expected_total => {
+                        whites = add(&from_faces(&h.keep), &from_faces(&roll(&mut rng, 5 - h.keep.len())));
+                    }
+                    _ => {
+                        sheet[best.col][best.row] = Some(best.score);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    if let Ok(only) = std::env::var("YAMB_ONLY") {
+        let keep: Vec<usize> = only.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        spots = spots.into_iter().enumerate().filter(|(i, _)| keep.contains(i)).map(|(_, s)| s).collect();
+    }
+    let results: Vec<String> = std::thread::scope(|s| {
+        let chunks: Vec<_> = spots.chunks(spots.len().div_ceil(threads as usize)).collect();
+        let hs: Vec<_> = chunks
+            .into_iter()
+            .map(|chunk| {
+                s.spawn(move || {
+                    let mut out = Vec::new();
+                    for (sheet, whites, colored, r, a) in chunk {
+                        let mut opts: Vec<(Choice, f64, String)> = a
+                            .writes
+                            .iter()
+                            .map(|w| (Choice::Write(w.col, w.row, w.score), w.expected_total, format!("write {} {}·{}", w.score, names[w.row], cols[w.col])))
+                            .chain(a.holds.iter().map(|h| (Choice::Hold(h.keep.clone()), h.expected_total, format!("hold {:?}", h.keep))))
+                            .collect();
+                        opts.sort_by(|x, y| y.1.total_cmp(&x.1));
+                        opts.truncate(3);
+                        let runs: Vec<Vec<f64>> = opts
+                            .iter()
+                            .map(|(choice, _, _)| {
+                                (0..rollouts)
+                                    .map(|i| {
+                                        let mut rng = StdRng::seed_from_u64(5_000_000 + i);
+                                        (match choice {
+                                            Choice::Write(c, row, sc) => {
+                                                let mut s2 = *sheet;
+                                                s2[*c][*row] = Some(*sc);
+                                                finish(values, s2, &mut rng, None)
+                                            }
+                                            Choice::Hold(keep) => {
+                                                let w2 = add(&from_faces(keep), &from_faces(&roll(&mut rng, 5 - keep.len())));
+                                                finish(values, *sheet, &mut rng, Some((w2, *colored, r + 1)))
+                                            }
+                                        }) as f64
+                                    })
+                                    .collect()
+                            })
+                            .collect();
+                        let n = rollouts as f64;
+                        let sims: Vec<f64> = runs.iter().map(|v| v.iter().sum::<f64>() / n).collect();
+                        let errs: Vec<f64> = runs
+                            .iter()
+                            .map(|v| {
+                                let d: Vec<f64> = v.iter().zip(&runs[0]).map(|(a, b)| a - b).collect();
+                                let m = d.iter().sum::<f64>() / n;
+                                (d.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n - 1.0)).sqrt() / n.sqrt()
+                            })
+                            .collect();
+                        let open = sheet.iter().flatten().filter(|c| c.is_none()).count();
+                        let mut line = format!("open {open:>2} roll {r} dice {:?}+{:?}:", super::dice::to_faces(whites), colored);
+                        for (k, (_, pred, label)) in opts.iter().enumerate() {
+                            line += &format!("  [{label}: pred {:+.1}, sim {:+.1} ±{:.1}]", pred - opts[0].1, sims[k] - sims[0], errs[k]);
+                        }
+                        let worst = sims.iter().skip(1).map(|s| s - sims[0]).fold(f64::NEG_INFINITY, f64::max);
+                        out.push(format!("{}{line}", if worst > 3.0 { "!! " } else { "   " }));
+                    }
+                    out
+                })
+            })
+            .collect();
+        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    for l in &results {
+        println!("{l}");
+    }
+    let flagged = results.iter().filter(|l| l.starts_with("!!")).count();
+    println!("positions {} flagged (alternative > best by 3+) {flagged}", results.len());
 }

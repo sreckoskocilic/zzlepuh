@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { COLUMNS, ROW_LABELS, type Advice } from '$lib/types/yamb';
+	import { COLUMNS, ROW_LABELS, type Advice, type Landing } from '$lib/types/yamb';
 
 	interface Props {
 		advice: Advice | null;
@@ -12,7 +12,11 @@
 	interface Option {
 		label: string;
 		value: number;
+		detail?: string;
 	}
+
+	const landing = (l: Landing) =>
+		`${ROW_LABELS[l.row]}·${COLUMNS[l.col].name} ${Math.round(l.chance * 100)}% (≈${Math.round(l.avg_score)})`;
 
 	const options = $derived.by<Option[]>(() => {
 		if (!advice) return [];
@@ -22,7 +26,8 @@
 		}));
 		const holds = advice.holds.map((h) => ({
 			label: h.keep.length ? `Hold ${h.keep.join(' ')} and throw again` : 'Throw all white dice again',
-			value: h.expected_total
+			value: h.expected_total,
+			detail: h.outcomes.length ? `likely ends in ${h.outcomes.map(landing).join(' · ')}` : undefined
 		}));
 		return [...writes, ...holds].sort((a, b) => b.value - a.value).slice(0, 6);
 	});
@@ -34,12 +39,20 @@
 	{:else if options.length}
 		<p class="tag">Best move</p>
 		<p class="best" data-testid="yamb-best">{options[0].label}</p>
+		{#if options[0].detail}
+			<p class="detail" data-testid="yamb-best-detail">{options[0].detail}</p>
+		{/if}
 		<p class="tag alt">Alternatives — points lost vs. the best move</p>
 		<ol>
 			{#each options.slice(1) as o (o.label)}
 				<li>
-					<span>{o.label}</span>
-					<span class="delta">−{(options[0].value - o.value).toFixed(1)}</span>
+					<div class="line">
+						<span>{o.label}</span>
+						<span class="delta">−{(options[0].value - o.value).toFixed(1)}</span>
+					</div>
+					{#if o.detail}
+						<p class="detail">{o.detail}</p>
+					{/if}
 				</li>
 			{/each}
 		</ol>
@@ -91,10 +104,16 @@
 		color: var(--color-text-primary);
 	}
 
-	li {
+	.line {
 		display: flex;
 		justify-content: space-between;
 		gap: 1rem;
+	}
+
+	.detail {
+		font-size: 0.72rem;
+		color: var(--color-text-muted);
+		margin-top: 0.1rem;
 	}
 
 	.delta {

@@ -14,9 +14,18 @@ pub struct WriteOption {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Landing {
+    pub col: usize,
+    pub row: usize,
+    pub chance: f64,
+    pub avg_score: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct HoldOption {
     pub keep: Vec<u8>,
     pub expected_total: f64,
+    pub outcomes: Vec<Landing>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
